@@ -5,6 +5,7 @@ import BlockBase from './UserControls/Block/BlockBase'
 import { useProxyStatus } from './Helpers/useProxyStatus'
 import { dialog } from './Helpers/swal'
 import './styles.css'
+import './themes.css'
 
 export default function App() {
   const [view, setView] = useState('mock') // 'mock' | 'watch' | 'block'

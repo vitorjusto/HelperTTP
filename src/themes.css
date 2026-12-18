@@ -1,0 +1,173 @@
+:root[data-theme="default"]
+{
+  --bg: hsl(230, 10%, 10%);
+  --panel: hsl(230, 12%, 13%);
+  --raised: hsl(230, 13%, 18%);
+  --line: hsl(230, 54%, 27%);
+  --line-soft: hsl(230, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(230, 100%, 85%);
+  --accent-ink: hsl(230, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(230, 10%, 37%);
+  --accent-hover: hsl(230, 100%, 89%);
+}
+
+:root[data-theme="dark-neutral"]
+{
+  --bg: hsl(270, 10%, 10%);
+  --panel: hsl(270, 12%, 13%);
+  --raised: hsl(270, 13%, 18%);
+  --line: hsl(270, 54%, 27%);
+  --line-soft: hsl(270, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(270, 100%, 85%);
+  --accent-ink: hsl(270, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(270, 10%, 37%);
+  --accent-hover: hsl(270, 100%, 89%);
+}
+
+:root[data-theme="dark-neutral"]
+{
+  --bg: hsl(170, 0%, 10%);
+  --panel: hsl(170, 0%, 13%);
+  --raised: hsl(170, 0%, 18%);
+  --line: hsl(170, 0%, 27%);
+  --line-soft: hsl(170, 0%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(170, 0%, 85%);
+  --accent-ink: hsl(170, 0%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(170, 0%, 37%);
+  --accent-hover: hsl(170, 0%, 89%);
+}
+
+:root[data-theme="dark-aqua"]
+{
+  --bg: hsl(170, 10%, 10%);
+  --panel: hsl(170, 12%, 13%);
+  --raised: hsl(170, 13%, 18%);
+  --line: hsl(170, 54%, 27%);
+  --line-soft: hsl(170, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(170, 100%, 85%);
+  --accent-ink: hsl(170, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(170, 10%, 37%);
+  --accent-hover: hsl(170, 100%, 89%);
+}
+
+:root[data-theme="dark-green"]
+{
+  --bg: hsl(100, 10%, 10%);
+  --panel: hsl(100, 12%, 13%);
+  --raised: hsl(100, 13%, 18%);
+  --line: hsl(100, 54%, 27%);
+  --line-soft: hsl(100, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(100, 100%, 85%);
+  --accent-ink: hsl(100, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(100, 10%, 37%);
+  --accent-hover: hsl(100, 100%, 89%);
+}
+
+:root[data-theme="dark-orange"]
+{
+  --bg: hsl(30, 10%, 10%);
+  --panel: hsl(30, 12%, 13%);
+  --raised: hsl(30, 13%, 18%);
+  --line: hsl(30, 54%, 27%);
+  --line-soft: hsl(30, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(30, 100%, 85%);
+  --accent-ink: hsl(30, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(30, 10%, 37%);
+  --accent-hover: hsl(30, 100%, 89%);
+}
+
+:root[data-theme="dark-red"]
+{
+  --bg: hsl(0, 10%, 10%);
+  --panel: hsl(0, 12%, 13%);
+  --raised: hsl(0, 13%, 18%);
+  --line: hsl(0, 54%, 27%);
+  --line-soft: hsl(0, 12%, 20%);
+
+  --text: #ffffff;
+  --muted: #8c8c8c;
+
+  --accent: hsl(0, 100%, 85%);
+  --accent-ink: hsl(0, 48%, 16%);
+  
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: hsl(0, 10%, 37%);
+  --accent-hover: hsl(0, 100%, 89%);
+}
+
+:root[data-theme="default-dark"]
+{
+  --bg: #16171b;
+  --panel: #1d1f25;
+  --raised: #262932;
+  --line: #202f6b;
+  --line-soft: #2d3039;
+  --text: #ebe9e4;
+  --muted: #8c909c;
+  --accent: #b4c0ff;
+  --accent-ink: #151a3a;
+
+  --ok: #93d3a6;
+  --bad: #f0a0a0;
+  --warn: #e6c07b;
+
+  --border-hover: #565a69;
+  --accent-hover: #c8d1ff;
+}
