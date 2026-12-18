@@ -1,0 +1,205 @@
+import { app, ipcMain, dialog, BrowserWindow } from "electron";
+import { fileURLToPath } from "node:url";
+import { spawn, execSync } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
+const __dirname$1 = path.dirname(fileURLToPath(import.meta.url));
+process.env.APP_ROOT = path.join(__dirname$1, "..");
+const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
+const MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
+const RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
+let win;
+let current = null;
+const TEMP_DIR = path.join(app.getPath("userData"), "Mockxy");
+const MITMDUMP = process.platform === "win32" ? "mitmdump.exe" : "mitmdump";
+ipcMain.handle(
+  "save-temp-file",
+  async (_event, { name, data }) => {
+    await fs.mkdir(TEMP_DIR, { recursive: true });
+    const filePath = path.join(TEMP_DIR, path.basename(name));
+    const content = typeof data === "string" ? data : Buffer.from(data);
+    await fs.writeFile(filePath, content);
+    return filePath;
+  }
+);
+ipcMain.handle(
+  "export-file",
+  async (_event, { defaultName, data }) => {
+    try {
+      const options = {
+        title: "Exportar",
+        defaultPath: defaultName,
+        filters: [{ name: "JSON", extensions: ["json"] }]
+      };
+      const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      await fs.writeFile(r.filePath, data, "utf-8");
+      return { ok: true, path: r.filePath };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+);
+ipcMain.handle("import-file", async () => {
+  try {
+    const options = {
+      title: "Importar",
+      properties: ["openFile"],
+      filters: [{ name: "JSON", extensions: ["json"] }]
+    };
+    const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    if (r.canceled || r.filePaths.length === 0) return { ok: false, canceled: true };
+    const text = await fs.readFile(r.filePaths[0], "utf-8");
+    return { ok: true, path: r.filePaths[0], data: text.replace(/^\uFEFF/, "") };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+const WATCH_PREFIX = "@@MOCKXY@@";
+function mitmDir() {
+  return app.isPackaged ? path.join(process.resourcesPath, "mitm") : path.join(process.env.APP_ROOT, "resources", "mitm");
+}
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+const publicStatus = () => ({ running: !!current, owner: (current == null ? void 0 : current.owner) ?? null });
+ipcMain.handle("get-proxy-status", () => publicStatus());
+ipcMain.handle(
+  "start-proxy",
+  async (_event, { owner, jsonPath, processes = [] }) => {
+    var _a, _b;
+    if (current) {
+      if (current.owner === owner) return { ok: true, alreadyRunning: true };
+      return {
+        ok: false,
+        error: `O proxy já está em uso pela aba ${current.owner === "mock" ? "Mock" : "Watch"}. Pare-o antes de iniciar este.`
+      };
+    }
+    if (owner === "mock" && !jsonPath) return { ok: false, error: "Arquivo de regras não informado." };
+    const names = processes.map((p) => p.trim().replace(/\.exe$/i, "")).filter(Boolean);
+    const args = [
+      "-s",
+      path.join(mitmDir(), owner === "mock" ? "Proxy.py" : "Watch.py"),
+      "--mode",
+      names.length > 0 ? `local:${names.join(",")}` : "local"
+    ];
+    if (owner === "watch") args.push("--set", "flow_detail=0");
+    const env = { ...process.env };
+    if (jsonPath) env.MOCKXY_JSON = jsonPath;
+    const proc = spawn(MITMDUMP, args, {
+      env,
+      windowsHide: true
+      // sem janela de console no Windows
+    });
+    const me = { proc, owner, stopping: false, tail: [] };
+    current = me;
+    const remember = (line) => {
+      me.tail.push(line);
+      if (me.tail.length > 8) me.tail.shift();
+    };
+    let buffer = "";
+    (_a = proc.stdout) == null ? void 0 : _a.on("data", (chunk) => {
+      buffer += chunk.toString();
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        if (!line) continue;
+        if (line.startsWith(WATCH_PREFIX)) {
+          try {
+            send("watch-event", JSON.parse(line.slice(WATCH_PREFIX.length)));
+          } catch {
+            console.error("[mitm] evento inválido:", line.slice(0, 200));
+          }
+        } else {
+          console.log("[mitm]", line);
+          remember(line);
+        }
+      }
+    });
+    (_b = proc.stderr) == null ? void 0 : _b.on("data", (d) => {
+      const text = d.toString().trimEnd();
+      console.error("[mitm]", text);
+      text.split("\n").forEach((l) => l.trim() && remember(l.trim()));
+    });
+    proc.on("exit", (code) => {
+      if (current !== me) return;
+      current = null;
+      const unexpected = !me.stopping;
+      send("proxy-status", {
+        ...publicStatus(),
+        exit: unexpected ? { owner, code, message: me.tail.join("\n"), at: Date.now() } : void 0
+      });
+    });
+    return new Promise((resolve) => {
+      proc.once("error", (err) => {
+        if (current === me) current = null;
+        resolve({
+          ok: false,
+          error: err.code === "ENOENT" ? "mitmdump não encontrado. Instale o mitmproxy e adicione ao PATH." : err.message
+        });
+      });
+      proc.once("spawn", () => {
+        send("proxy-status", publicStatus());
+        resolve({ ok: true });
+      });
+    });
+  }
+);
+ipcMain.handle("stop-proxy", () => {
+  stopMitm();
+  return { ok: true };
+});
+function stopMitm() {
+  if (!(current == null ? void 0 : current.proc.pid)) return;
+  current.stopping = true;
+  if (process.platform === "win32") {
+    try {
+      execSync(`taskkill /pid ${current.proc.pid} /T /F`);
+    } catch {
+    }
+  } else {
+    current.proc.kill("SIGTERM");
+  }
+}
+app.on("before-quit", () => {
+  stopMitm();
+});
+function createWindow() {
+  win = new BrowserWindow({
+    icon: path.join(process.env.VITE_PUBLIC, "electron-vite.svg"),
+    webPreferences: {
+      preload: path.join(__dirname$1, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  });
+  win.webContents.on("did-finish-load", () => {
+    win == null ? void 0 : win.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+  });
+  if (VITE_DEV_SERVER_URL) {
+    win.loadURL(VITE_DEV_SERVER_URL);
+    win.webContents.openDevTools();
+  } else {
+    win.loadFile(path.join(RENDERER_DIST, "index.html"));
+  }
+}
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+    win = null;
+  }
+});
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
+});
+app.whenReady().then(createWindow);
+export {
+  MAIN_DIST,
+  RENDERER_DIST,
+  VITE_DEV_SERVER_URL
+};

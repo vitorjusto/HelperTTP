@@ -1,0 +1,41 @@
+"use strict";
+const electron = require("electron");
+electron.contextBridge.exposeInMainWorld("ipcRenderer", {
+  on(...args) {
+    const [channel, listener] = args;
+    return electron.ipcRenderer.on(channel, (event, ...args2) => listener(event, ...args2));
+  },
+  off(...args) {
+    const [channel, ...omit] = args;
+    return electron.ipcRenderer.off(channel, ...omit);
+  },
+  send(...args) {
+    const [channel, ...omit] = args;
+    return electron.ipcRenderer.send(channel, ...omit);
+  },
+  invoke(...args) {
+    const [channel, ...omit] = args;
+    return electron.ipcRenderer.invoke(channel, ...omit);
+  }
+  // You can expose other APTs you need here.
+  // ...
+});
+const listen = (channel) => (cb) => {
+  const handler = (_event, payload) => cb(payload);
+  electron.ipcRenderer.on(channel, handler);
+  return () => {
+    electron.ipcRenderer.off(channel, handler);
+  };
+};
+electron.contextBridge.exposeInMainWorld("api", {
+  saveTempFile: (name, data) => electron.ipcRenderer.invoke("save-temp-file", { name, data }),
+  // owner: 'mock' (aplica as regras do JSON) | 'watch' (só observa)
+  // processes: nomes dos apps; vazio = todos
+  startProxy: (opts) => electron.ipcRenderer.invoke("start-proxy", opts),
+  stopProxy: () => electron.ipcRenderer.invoke("stop-proxy"),
+  getProxyStatus: () => electron.ipcRenderer.invoke("get-proxy-status"),
+  onProxyStatus: listen("proxy-status"),
+  onWatchEvent: listen("watch-event"),
+  exportFile: (defaultName, data) => electron.ipcRenderer.invoke("export-file", { defaultName, data }),
+  importFile: () => electron.ipcRenderer.invoke("import-file")
+});
