@@ -1,4 +1,5 @@
 import { METHODS } from './mockModel'
+import MockHeaders from './MockHeaders'
 
 function statusClass(s) {
   const n = Number(s)
@@ -36,15 +37,7 @@ export default function MockEndpoint({ endpoint: ep, canRemove, onChange, onRemo
         )}
       </div>
 
-      <textarea
-        className="field mono"
-        rows={3}
-        value={ep.headers}
-        onChange={(e) => onChange({ headers: e.target.value })}
-        placeholder="Headers (Chave: valor, um por linha)"
-        aria-label="Headers"
-        spellCheck="false"
-      />
+      <MockHeaders rows={ep.headers} onChange={(headers) => onChange({ headers })} />
       <textarea
         className="field mono"
         rows={3}

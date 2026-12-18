@@ -4,11 +4,25 @@ import { uid } from '../../Helpers/uid'
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
+// Uma linha de header (como no Postman): ativa/desativa + chave + valor
+export const newHeaderRow = (key = '', value = '', enabled = true) => ({
+  id: uid(),
+  key,
+  value,
+  enabled,
+})
+
+const isBlankRow = (r) => !r.key && !r.value
+
+// A lista sempre termina com uma linha vazia, que é onde se digita o próximo header.
+export const withTrailingBlank = (rows) =>
+  rows.length > 0 && isBlankRow(rows[rows.length - 1]) ? rows : [...rows, newHeaderRow()]
+
 export const newEndpoint = () => ({
   id: uid(),
   method: 'GET',
   url: '',
-  headers: '',
+  headers: [newHeaderRow()],
   body: '',
   status: '200',
   response: '',
@@ -26,36 +40,34 @@ export const newTab = (n) => ({
 // Tela -> regras do proxy
 // ---------------------------------------------------------------
 
-// Aceita "Chave: valor" por linha, um array [{key,value}] ou um objeto JSON.
-// Devolve null (= qualquer header) quando não há nada utilizável.
-export function parseHeaders(text) {
-  const t = (text ?? '').trim()
-  if (!t) return null
+// Linhas ativas e com chave viram [{key,value}]; sem nenhuma, null (= qualquer header).
+export function buildHeaders(rows) {
+  const list = (rows ?? [])
+    .filter((r) => r.enabled && r.key.trim())
+    .map((r) => ({ key: r.key.trim(), value: r.value }))
+  return list.length ? list : null
+}
 
-  let list = null
-  try {
-    const json = JSON.parse(t)
-    if (Array.isArray(json)) {
-      list = json
-        .filter((h) => h && h.key != null)
-        .map((h) => ({ key: String(h.key), value: String(h.value ?? '') }))
-    } else if (json && typeof json === 'object') {
-      list = Object.entries(json).map(([key, value]) => ({ key, value: String(value) }))
-    }
-  } catch {
-    // não é JSON: cai no formato por linhas
-  }
-
-  if (!list) {
-    list = t
+// Converte o que vier num arquivo importado em linhas: array [{key,value,enabled}],
+// objeto {chave: valor} ou texto "Chave: valor" por linha (formato da versão anterior).
+export function headerRowsFrom(input) {
+  let list = []
+  if (Array.isArray(input)) {
+    list = input
+      .filter((h) => h && h.key != null)
+      .map((h) => newHeaderRow(String(h.key), String(h.value ?? ''), h.enabled !== false))
+  } else if (input && typeof input === 'object') {
+    list = Object.entries(input).map(([k, v]) => newHeaderRow(k, String(v)))
+  } else if (typeof input === 'string' && input.trim()) {
+    list = input
       .split(/\r?\n/)
       .map((line) => {
         const i = line.indexOf(':')
-        return i > 0 ? { key: line.slice(0, i).trim(), value: line.slice(i + 1).trim() } : null
+        return i > 0 ? newHeaderRow(line.slice(0, i).trim(), line.slice(i + 1).trim()) : null
       })
       .filter(Boolean)
   }
-  return list.length ? list : null
+  return withTrailingBlank(list)
 }
 
 // "Postman, curl.exe" -> ['Postman', 'curl']
@@ -80,7 +92,7 @@ export function buildRules(tabs) {
       rules.push({
         Method: ep.method,
         Url: url,
-        Headers: parseHeaders(ep.headers),
+        Headers: buildHeaders(ep.headers),
         Body: ep.body.trim() ? ep.body : null,
         ResponseStatus: parseInt(ep.status, 10) || 200,
         ResponseBody: ep.response,
@@ -106,7 +118,14 @@ export const serializeTabs = (tabs) =>
     app,
     active,
     endpoints: endpoints.map(({ method, url, headers, body, status, response }) => ({
-      method, url, headers, body, status, response,
+      method,
+      url,
+      headers: headers
+        .filter((h) => h.key || h.value)
+        .map(({ key, value, enabled }) => ({ key, value, enabled })),
+      body,
+      status,
+      response,
     })),
   }))
 
@@ -133,7 +152,7 @@ export function normalizeImport(parsed) {
           ...newEndpoint(),
           method: METHODS.includes(method) ? method : 'GET',
           url: str(e?.url),
-          headers: str(e?.headers),
+          headers: headerRowsFrom(e?.headers),
           body: str(e?.body),
           status: e?.status != null ? String(e.status) : '200',
           response: str(e?.response),
