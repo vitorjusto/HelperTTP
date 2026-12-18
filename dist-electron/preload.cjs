@@ -29,13 +29,14 @@ const listen = (channel) => (cb) => {
 };
 electron.contextBridge.exposeInMainWorld("api", {
   saveTempFile: (name, data) => electron.ipcRenderer.invoke("save-temp-file", { name, data }),
-  // owner: 'mock' (aplica as regras do JSON) | 'watch' (só observa)
+  // owner: 'mock' (aplica as regras do JSON) | 'watch' (só observa) | 'block' (firewall: derruba a conexão dos apps)
   // processes: nomes dos apps; vazio = todos
   startProxy: (opts) => electron.ipcRenderer.invoke("start-proxy", opts),
   stopProxy: () => electron.ipcRenderer.invoke("stop-proxy"),
   getProxyStatus: () => electron.ipcRenderer.invoke("get-proxy-status"),
   onProxyStatus: listen("proxy-status"),
   onWatchEvent: listen("watch-event"),
+  onBlockEvent: listen("block-event"),
   exportFile: (defaultName, data) => electron.ipcRenderer.invoke("export-file", { defaultName, data }),
   importFile: () => electron.ipcRenderer.invoke("import-file")
 });

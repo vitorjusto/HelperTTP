@@ -127,6 +127,13 @@ def request(flow: http.HTTPFlow):
         if not rule_matches(rule, flow):
             continue
 
+        # "Sem internet": derruba a conexão, sem resposta nenhuma (o cliente vê a
+        # conexão falhar, como se estivesse offline), em vez de devolver o mock
+        if rule.get("Offline"):
+            flow.kill()
+            ctx.log.info(f"Mockxy: {flow.request.method} {flow.request.pretty_url} -> sem internet")
+            return
+
         # aceita "ResponseBody" e também "ResponseBoby" (grafia antiga)
         body = rule.get("ResponseBody", rule.get("ResponseBoby", ""))
         status = int(rule.get("ResponseStatus", 200))
@@ -144,4 +151,4 @@ def request(flow: http.HTTPFlow):
 
         flow.response = http.Response.make(status, content, {"Content-Type": ctype})
         ctx.log.info(f"Mockxy: {flow.request.method} {flow.request.pretty_url} -> {status}")
-        return  # a requisição nem chega ao servidor real
+        return  # a requisição nem chega ao servidor real

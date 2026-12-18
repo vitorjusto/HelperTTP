@@ -137,7 +137,7 @@ textarea.field:disabled { opacity: .45; cursor: not-allowed; }
 .field.app { max-width: 320px; }
 
 /* switch */
-.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--muted); }
+.switch { position: relative; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--muted); }
 .switch input { position: absolute; opacity: 0; }
 .switch i {
   width: 38px; height: 22px;
@@ -196,6 +196,7 @@ textarea.field:disabled { opacity: .45; cursor: not-allowed; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 
 .result { display: flex; flex-direction: column; gap: 10px; }
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .status {
   align-self: flex-start;
@@ -210,6 +211,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
   transition: border-color .15s;
 }
 .status:hover { border-color: #565a69; }
+.status:disabled { opacity: .45; cursor: not-allowed; }
 .status:focus { outline: none; border-color: var(--accent); }
 .status::placeholder { color: var(--muted); }
 .status.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
@@ -241,7 +243,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .hrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1.4fr) 32px; gap: 6px; align-items: center; }
 .hrow .field { padding: 6px 10px; }
 .hrow input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.hrow.single { grid-template-columns: 18px minmax(0, 1fr) 32px; }
 .hrow.off .field { opacity: .5; }
+.hrow .field:disabled { opacity: .55; cursor: not-allowed; }
 .hrow .ghost { padding: 0; height: 32px; }
 
 /* ---------- footer ---------- */
@@ -356,6 +360,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
   overflow: auto;
 }
 .preview { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+
+/* ---------- block ---------- */
+.block-apps { display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
+.block-head h2 { margin: 0 0 4px; font-size: 16px; }
+.block-head p { max-width: 70ch; }
 
 /* ---------- swal2 ---------- */
 .swal2-popup.mx-popup { border: 1px solid var(--line); border-radius: 16px; font-family: var(--sans); }

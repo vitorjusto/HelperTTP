@@ -27,7 +27,7 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 let win: BrowserWindow | null
 
-type Owner = 'mock' | 'watch'
+type Owner = 'mock' | 'watch' | 'block'
 type Running = { proc: ChildProcess; owner: Owner; stopping: boolean; tail: string[] }
 let current: Running | null = null
 
@@ -102,7 +102,10 @@ ipcMain.handle('import-file', async () => {
 // (aplica as regras do JSON) ou a aba Watch (só observa o tráfego).
 // ---------------------------------------------------------------
 
-const WATCH_PREFIX = '@@MOCKXY@@' // prefixo das linhas que o Watch.py escreve no stdout
+const WATCH_PREFIX = '@@MOCKXY@@' // prefixo das linhas que o Watch.py/Block.py escrevem no stdout
+
+const SCRIPTS: Record<Owner, string> = { mock: 'Proxy.py', watch: 'Watch.py', block: 'Block.py' }
+const LABELS: Record<Owner, string> = { mock: 'Mock', watch: 'Watch', block: 'Block' }
 
 // dev: pasta do projeto / produção: pasta resources do app empacotado
 function mitmDir() {
@@ -130,7 +133,7 @@ ipcMain.handle(
       if (current.owner === owner) return { ok: true, alreadyRunning: true }
       return {
         ok: false,
-        error: `O proxy já está em uso pela aba ${current.owner === 'mock' ? 'Mock' : 'Watch'}. Pare-o antes de iniciar este.`,
+        error: `O proxy já está em uso pela aba ${LABELS[current.owner]}. Pare-o antes de iniciar este.`,
       }
     }
 
@@ -141,12 +144,17 @@ ipcMain.handle(
       .map((p) => p.trim().replace(/\.exe$/i, ''))
       .filter(Boolean)
 
+    // o firewall precisa de alvo explícito: bloquear "todos" derrubaria a internet da máquina inteira
+    if (owner === 'block' && names.length === 0) {
+      return { ok: false, error: 'Informe ao menos um aplicativo para bloquear.' }
+    }
+
     // sem nomes = todos os aplicativos da máquina
     const args = [
-      '-s', path.join(mitmDir(), owner === 'mock' ? 'Proxy.py' : 'Watch.py'),
+      '-s', path.join(mitmDir(), SCRIPTS[owner]),
       '--mode', names.length > 0 ? `local:${names.join(',')}` : 'local',
     ]
-    if (owner === 'watch') args.push('--set', 'flow_detail=0') // o Watch.py já reporta cada fluxo
+    if (owner !== 'mock') args.push('--set', 'flow_detail=0') // Watch.py/Block.py já reportam cada fluxo
 
     const env = { ...process.env }
     if (jsonPath) env.MOCKXY_JSON = jsonPath // o python lê o JSON por aqui
@@ -174,7 +182,8 @@ ipcMain.handle(
         if (!line) continue
         if (line.startsWith(WATCH_PREFIX)) {
           try {
-            send('watch-event', JSON.parse(line.slice(WATCH_PREFIX.length)))
+            const ev = JSON.parse(line.slice(WATCH_PREFIX.length))
+            send(ev.type === 'blocked' ? 'block-event' : 'watch-event', ev)
           } catch {
             console.error('[mitm] evento inválido:', line.slice(0, 200))
           }

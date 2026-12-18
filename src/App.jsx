@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import MockBase from './UserControls/Mock/MockBase'
 import WatchBase from './UserControls/Watch/WatchBase'
+import BlockBase from './UserControls/Block/BlockBase'
 import { useProxyStatus } from './Helpers/useProxyStatus'
 import { dialog } from './Helpers/swal'
 import './styles.css'
 
 export default function App() {
-  const [view, setView] = useState('mock') // 'mock' | 'watch'
+  const [view, setView] = useState('mock') // 'mock' | 'watch' | 'block'
   const proxy = useProxyStatus()
 
   // proxy que caiu sozinho (ex.: sem permissão de administrador): mostra o final do log
@@ -32,6 +33,7 @@ export default function App() {
       <aside className="sidebar" aria-label="Seções">
         {nav('mock', 'Mock')}
         {nav('watch', 'Watch')}
+        {nav('block', 'Block')}
       </aside>
 
       <main className="main">
@@ -40,6 +42,9 @@ export default function App() {
         </div>
         <div className="view" hidden={view !== 'watch'}>
           <WatchBase proxy={proxy} />
+        </div>
+        <div className="view" hidden={view !== 'block'}>
+          <BlockBase proxy={proxy} />
         </div>
       </main>
     </div>

@@ -26,6 +26,7 @@ export const newEndpoint = () => ({
   body: '',
   status: '200',
   response: '',
+  offline: false, // "sem internet": derruba a conexão em vez de responder
 })
 
 export const newTab = (n) => ({
@@ -96,6 +97,7 @@ export function buildRules(tabs) {
         Body: ep.body.trim() ? ep.body : null,
         ResponseStatus: parseInt(ep.status, 10) || 200,
         ResponseBody: ep.response,
+        Offline: !!ep.offline,
       })
       added++
     }
@@ -117,7 +119,7 @@ export const serializeTabs = (tabs) =>
     name,
     app,
     active,
-    endpoints: endpoints.map(({ method, url, headers, body, status, response }) => ({
+    endpoints: endpoints.map(({ method, url, headers, body, status, response, offline }) => ({
       method,
       url,
       headers: headers
@@ -126,6 +128,7 @@ export const serializeTabs = (tabs) =>
       body,
       status,
       response,
+      offline: !!offline,
     })),
   }))
 
@@ -156,6 +159,7 @@ export function normalizeImport(parsed) {
           body: str(e?.body),
           status: e?.status != null ? String(e.status) : '200',
           response: str(e?.response),
+          offline: e?.offline === true,
         }
       }),
     }

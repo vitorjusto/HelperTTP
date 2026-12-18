@@ -34,14 +34,15 @@ contextBridge.exposeInMainWorld('api', {
   saveTempFile: (name: string, data: string | ArrayBuffer) =>
     ipcRenderer.invoke('save-temp-file', { name, data }),
 
-  // owner: 'mock' (aplica as regras do JSON) | 'watch' (só observa)
+  // owner: 'mock' (aplica as regras do JSON) | 'watch' (só observa) | 'block' (firewall: derruba a conexão dos apps)
   // processes: nomes dos apps; vazio = todos
-  startProxy: (opts: { owner: 'mock' | 'watch'; jsonPath?: string; processes?: string[] }) =>
+  startProxy: (opts: { owner: 'mock' | 'watch' | 'block'; jsonPath?: string; processes?: string[] }) =>
     ipcRenderer.invoke('start-proxy', opts),
   stopProxy: () => ipcRenderer.invoke('stop-proxy'),
   getProxyStatus: () => ipcRenderer.invoke('get-proxy-status'),
   onProxyStatus: listen('proxy-status'),
   onWatchEvent: listen('watch-event'),
+  onBlockEvent: listen('block-event'),
 
   exportFile: (defaultName: string, data: string) =>
     ipcRenderer.invoke('export-file', { defaultName, data }),

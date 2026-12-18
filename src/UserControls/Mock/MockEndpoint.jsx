@@ -51,23 +51,39 @@ export default function MockEndpoint({ endpoint: ep, canRemove, onChange, onRemo
       <hr />
 
       <div className="result">
-        <input
-          className={`status ${statusClass(ep.status)}`}
-          value={ep.status}
-          onChange={(e) => onChange({ status: e.target.value })}
-          placeholder="200"
-          aria-label="Status da resposta"
-          inputMode="numeric"
-          maxLength={3}
-        />
+        <div className="result-head">
+          <input
+            className={`status ${statusClass(ep.status)}`}
+            value={ep.status}
+            onChange={(e) => onChange({ status: e.target.value })}
+            placeholder="200"
+            aria-label="Status da resposta"
+            inputMode="numeric"
+            maxLength={3}
+            disabled={ep.offline}
+          />
+          <label
+            className="switch"
+            title="Derruba a conexão sem responder nada, como se o aparelho estivesse sem internet"
+          >
+            <span>Sem internet</span>
+            <input
+              type="checkbox"
+              checked={!!ep.offline}
+              onChange={(e) => onChange({ offline: e.target.checked })}
+            />
+            <i aria-hidden="true" />
+          </label>
+        </div>
         <textarea
           className="field response mono"
           rows={5}
           value={ep.response}
           onChange={(e) => onChange({ response: e.target.value })}
-          placeholder="Resposta"
+          placeholder={ep.offline ? 'A conexão será derrubada, sem resposta' : 'Resposta'}
           aria-label="Resposta"
           spellCheck="false"
+          disabled={ep.offline}
         />
       </div>
     </section>

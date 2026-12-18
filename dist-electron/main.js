@@ -57,6 +57,8 @@ ipcMain.handle("import-file", async () => {
   }
 });
 const WATCH_PREFIX = "@@MOCKXY@@";
+const SCRIPTS = { mock: "Proxy.py", watch: "Watch.py", block: "Block.py" };
+const LABELS = { mock: "Mock", watch: "Watch", block: "Block" };
 function mitmDir() {
   return app.isPackaged ? path.join(process.resourcesPath, "mitm") : path.join(process.env.APP_ROOT, "resources", "mitm");
 }
@@ -73,18 +75,21 @@ ipcMain.handle(
       if (current.owner === owner) return { ok: true, alreadyRunning: true };
       return {
         ok: false,
-        error: `O proxy já está em uso pela aba ${current.owner === "mock" ? "Mock" : "Watch"}. Pare-o antes de iniciar este.`
+        error: `O proxy já está em uso pela aba ${LABELS[current.owner]}. Pare-o antes de iniciar este.`
       };
     }
     if (owner === "mock" && !jsonPath) return { ok: false, error: "Arquivo de regras não informado." };
     const names = processes.map((p) => p.trim().replace(/\.exe$/i, "")).filter(Boolean);
+    if (owner === "block" && names.length === 0) {
+      return { ok: false, error: "Informe ao menos um aplicativo para bloquear." };
+    }
     const args = [
       "-s",
-      path.join(mitmDir(), owner === "mock" ? "Proxy.py" : "Watch.py"),
+      path.join(mitmDir(), SCRIPTS[owner]),
       "--mode",
       names.length > 0 ? `local:${names.join(",")}` : "local"
     ];
-    if (owner === "watch") args.push("--set", "flow_detail=0");
+    if (owner !== "mock") args.push("--set", "flow_detail=0");
     const env = { ...process.env };
     if (jsonPath) env.MOCKXY_JSON = jsonPath;
     const proc = spawn(MITMDUMP, args, {
@@ -108,7 +113,8 @@ ipcMain.handle(
         if (!line) continue;
         if (line.startsWith(WATCH_PREFIX)) {
           try {
-            send("watch-event", JSON.parse(line.slice(WATCH_PREFIX.length)));
+            const ev = JSON.parse(line.slice(WATCH_PREFIX.length));
+            send(ev.type === "blocked" ? "block-event" : "watch-event", ev);
           } catch {
             console.error("[mitm] evento inválido:", line.slice(0, 200));
           }
