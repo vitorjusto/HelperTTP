@@ -147,21 +147,28 @@ ipcMain.handle(
     });
   }
 );
-ipcMain.handle("stop-proxy", () => {
-  stopMitm();
+ipcMain.handle("stop-proxy", async () => {
+  await stopMitm();
   return { ok: true };
 });
 function stopMitm() {
-  if (!(current == null ? void 0 : current.proc.pid)) return;
-  current.stopping = true;
+  const me = current;
+  if (!(me == null ? void 0 : me.proc.pid)) return Promise.resolve();
+  me.stopping = true;
+  const exited = new Promise((resolve) => {
+    if (me.proc.exitCode !== null) return resolve();
+    me.proc.once("exit", () => resolve());
+    setTimeout(resolve, 3e3);
+  });
   if (process.platform === "win32") {
     try {
-      execSync(`taskkill /pid ${current.proc.pid} /T /F`);
+      execSync(`taskkill /pid ${me.proc.pid} /T /F`);
     } catch {
     }
   } else {
-    current.proc.kill("SIGTERM");
+    me.proc.kill("SIGTERM");
   }
+  return exited;
 }
 app.on("before-quit", () => {
   stopMitm();

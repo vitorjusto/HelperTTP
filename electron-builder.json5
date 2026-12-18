@@ -40,10 +40,9 @@
       "AppImage"
     ],
     "artifactName": "${productName}-Linux-${version}.${ext}"
-  }
-  "build": {
+  },
+  // copia resources/mitm (Proxy.py e Watch.py) para <app>/resources/mitm no app instalado
   "extraResources": [
-    	{ "from": "resources/mitm", "to": "mitm" }
-  	],
-	}
+    { "from": "resources/mitm", "to": "mitm" }
+  ]
 }

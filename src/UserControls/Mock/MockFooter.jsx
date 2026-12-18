@@ -1,4 +1,4 @@
-export default function MockFooter({ running, blocked, busy, onRun, onStop, onExport, onImport }) {
+export default function MockFooter({ running, blocked, busy, onRun, onStop, onReload, onExport, onImport }) {
   return (
     <footer className="card actions">
       {running ? (
@@ -13,6 +13,16 @@ export default function MockFooter({ running, blocked, busy, onRun, onStop, onEx
           title={blocked ? 'O proxy está em uso pela aba Watch' : undefined}
         >
           Executar
+        </button>
+      )}
+      {running && (
+        <button
+          className="btn"
+          onClick={onReload}
+          disabled={busy}
+          title="Aplica as alterações das abas sem parar o proxy"
+        >
+          Recarregar
         </button>
       )}
       {running && <span className="live">Em execução</span>}

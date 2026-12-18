@@ -220,20 +220,29 @@ ipcMain.handle(
   },
 )
 
-ipcMain.handle('stop-proxy', () => {
-  stopMitm()
+ipcMain.handle('stop-proxy', async () => {
+  await stopMitm() // só responde depois que o processo saiu (permite parar e iniciar em seguida)
   return { ok: true }
 })
 
-function stopMitm() {
-  if (!current?.proc.pid) return
-  current.stopping = true // o handler de "exit" publica o novo status
+function stopMitm(): Promise<void> {
+  const me = current
+  if (!me?.proc.pid) return Promise.resolve()
+  me.stopping = true // o handler de "exit" publica o novo status
+
+  const exited = new Promise<void>((resolve) => {
+    if (me.proc.exitCode !== null) return resolve()
+    me.proc.once('exit', () => resolve())
+    setTimeout(resolve, 3000) // não trava se o processo não responder
+  })
+
   if (process.platform === 'win32') {
     // /T mata a árvore inteira (o mitmdump pode criar subprocessos)
-    try { execSync(`taskkill /pid ${current.proc.pid} /T /F`) } catch {}
+    try { execSync(`taskkill /pid ${me.proc.pid} /T /F`) } catch {}
   } else {
-    current.proc.kill('SIGTERM')
+    me.proc.kill('SIGTERM')
   }
+  return exited
 }
 
 // ---------------------------------------------------------------
@@ -282,4 +291,4 @@ app.on('activate', () => {
   }
 })
 
-app.whenReady().then(createWindow)
+app.whenReady().then(createWindow)

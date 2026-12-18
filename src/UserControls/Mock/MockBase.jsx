@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import MockTab from './MockTab'
 import MockHeaderRules from './MockHeaderRules'
 import MockEndpoint from './MockEndpoint'
@@ -6,33 +6,69 @@ import MockFooter from './MockFooter'
 import { useMockState } from './useMockState'
 import { buildRules } from './mockModel'
 import { exportTabs, importTabs } from './mockIO'
-import { dialog } from '../../Helpers/swal'
+import { dialog, toast } from '../../Helpers/swal'
 
 // Aba "Mock": só compõe os componentes e liga as ações (executar/parar/exportar/importar).
 export default function MockBase({ proxy }) {
   const m = useMockState()
   const [busy, setBusy] = useState(false)
+  const startedApps = useRef(null) // apps com que o proxy foi iniciado (para saber se o reload exige reiniciar)
 
   const running = proxy.running && proxy.owner === 'mock'
   const blocked = proxy.running && proxy.owner !== 'mock'
 
-  // salva as regras das abas ativas na pasta temp e sobe o proxy
-  const run = async () => {
-    const { rules, apps } = buildRules(m.tabs)
-    if (rules.length === 0) {
-      dialog.fire({
-        icon: 'info',
-        title: 'Nada para executar',
-        text: 'Deixe ao menos uma aba ativa com uma requisição que tenha URL.',
-      })
-      return
-    }
+  // Gera as regras das abas ativas; avisa e devolve null se não houver nenhuma.
+  const collect = () => {
+    const built = buildRules(m.tabs)
+    if (built.rules.length > 0) return built
+    dialog.fire({
+      icon: 'info',
+      title: 'Nada para executar',
+      text: 'Deixe ao menos uma aba ativa com uma requisição que tenha URL.',
+    })
+    return null
+  }
 
+  // salva as regras na pasta temp e sobe o proxy
+  const launch = async (rules, apps) => {
+    const jsonPath = await window.api.saveTempFile('rules.json', JSON.stringify(rules, null, 2))
+    const res = await window.api.startProxy({ owner: 'mock', jsonPath, processes: apps })
+    if (!res.ok) {
+      dialog.fire({ icon: 'error', title: 'Falha ao iniciar o proxy', text: res.error })
+      return false
+    }
+    startedApps.current = apps
+    return true
+  }
+
+  const run = async () => {
+    const built = collect()
+    if (!built) return
     setBusy(true)
     try {
-      const jsonPath = await window.api.saveTempFile('rules.json', JSON.stringify(rules, null, 2))
-      const res = await window.api.startProxy({ owner: 'mock', jsonPath, processes: apps })
-      if (!res.ok) dialog.fire({ icon: 'error', title: 'Falha ao iniciar o proxy', text: res.error })
+      await launch(built.rules, built.apps)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Com o proxy rodando: regrava o JSON (o Proxy.py recarrega sozinho quando o arquivo muda).
+  // Se a lista de aplicativos mudou, é preciso reiniciar o proxy.
+  const reload = async () => {
+    const built = collect()
+    if (!built) return
+    setBusy(true)
+    try {
+      const norm = (list) => JSON.stringify([...(list ?? [])].sort())
+      if (startedApps.current && norm(startedApps.current) === norm(built.apps)) {
+        await window.api.saveTempFile('rules.json', JSON.stringify(built.rules, null, 2))
+        toast.fire({ icon: 'success', title: 'Regras recarregadas' })
+      } else {
+        await window.api.stopProxy()
+        if (await launch(built.rules, built.apps)) {
+          toast.fire({ icon: 'success', title: 'Proxy reiniciado com os novos aplicativos' })
+        }
+      }
     } finally {
       setBusy(false)
     }
@@ -90,6 +126,7 @@ export default function MockBase({ proxy }) {
         busy={busy}
         onRun={run}
         onStop={stop}
+        onReload={reload}
         onExport={() => exportTabs(m.tabs, tab)}
         onImport={onImport}
       />
