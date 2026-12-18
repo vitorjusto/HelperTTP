@@ -4,13 +4,15 @@ import MockHeaderRules from './MockHeaderRules'
 import MockEndpoint from './MockEndpoint'
 import MockFooter from './MockFooter'
 import { useMockState } from './useMockState'
-import { buildRules } from './mockModel'
+import { useDragReorder } from './useDragReorder'
+import { buildRules, METHODS } from './mockModel'
 import { exportTabs, importTabs } from './mockIO'
 import { dialog, toast } from '../../Helpers/swal'
 
 // Aba "Mock": só compõe os componentes e liga as ações (executar/parar/exportar/importar).
 export default function MockBase({ proxy }) {
   const m = useMockState()
+  const dndFor = useDragReorder(m.moveEndpoint)
   const [busy, setBusy] = useState(false)
   const startedApps = useRef(null) // apps com que o proxy foi iniciado (para saber se o reload exige reiniciar)
 
@@ -104,11 +106,20 @@ export default function MockBase({ proxy }) {
 
       <MockHeaderRules tab={tab} onChange={(patch) => m.patchTab(tab.id, patch)} />
 
+      {/* sugestões para o campo de método quando a regra usa regex */}
+      <datalist id="mx-methods">
+        {METHODS.map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
+
       <div className="scroll">
         {tab.endpoints.map((ep) => (
           <MockEndpoint
             key={ep.id}
             endpoint={ep}
+            tabName={tab.name}
+            dnd={dndFor(ep.id)}
             canRemove={tab.endpoints.length > 1}
             onChange={(patch) => m.patchEndpoint(ep.id, patch)}
             onRemove={() => m.removeEndpoint(ep.id)}

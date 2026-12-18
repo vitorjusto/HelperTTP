@@ -38,6 +38,21 @@ export function useMockState() {
       ),
     )
 
+  // arrasta a regra `fromId` para a posição da regra `toId`
+  const moveEndpoint = (fromId, toId) =>
+    setTabs((all) =>
+      all.map((t) => {
+        if (t.id !== tabId) return t
+        const from = t.endpoints.findIndex((e) => e.id === fromId)
+        const to = t.endpoints.findIndex((e) => e.id === toId)
+        if (from < 0 || to < 0 || from === to) return t
+        const endpoints = [...t.endpoints]
+        const [moved] = endpoints.splice(from, 1)
+        endpoints.splice(to, 0, moved)
+        return { ...t, endpoints }
+      }),
+    )
+
   const addTab = () => {
     const t = newTab(tabs.length + 1)
     setTabs([...tabs, t])
@@ -70,6 +85,7 @@ export function useMockState() {
     patchEndpoint,
     addEndpoint,
     removeEndpoint,
+    moveEndpoint,
     addTab,
     closeTab,
     replaceTabs,

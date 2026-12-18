@@ -4,6 +4,35 @@ import { uid } from '../../Helpers/uid'
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
+// Cores de fundo da regra (só visual). Guardamos o id; o hex serve para pintar.
+export const COLORS = [
+  { id: 'red', label: 'Vermelho', hex: '#f07178' },
+  { id: 'orange', label: 'Laranja', hex: '#f5a35c' },
+  { id: 'yellow', label: 'Amarelo', hex: '#e6c07b' },
+  { id: 'green', label: 'Verde', hex: '#93d3a6' },
+  { id: 'teal', label: 'Turquesa', hex: '#6fd0c8' },
+  { id: 'blue', label: 'Azul', hex: '#7aa7ff' },
+  { id: 'purple', label: 'Roxo', hex: '#b69cff' },
+  { id: 'pink', label: 'Rosa', hex: '#f29ac8' },
+]
+const colorId = (v) => (COLORS.some((c) => c.id === v) ? v : null)
+
+// Avisa (sem bloquear) quando um padrão provavelmente não é uma regex válida.
+// O proxy usa a sintaxe do Python; aqui só traduzimos o básico para checar no JS.
+export function regexProblem(pattern) {
+  if (!pattern) return false
+  const js = pattern
+    .replace(/^\(\?[aiLmsux]+\)/, '')
+    .replace(/\(\?P</g, '(?<')
+    .replace(/\(\?P=(\w+)\)/g, '\\k<$1>')
+  try {
+    new RegExp(js)
+    return false
+  } catch {
+    return true
+  }
+}
+
 // Uma linha de header (como no Postman): ativa/desativa + chave + valor
 export const newHeaderRow = (key = '', value = '', enabled = true) => ({
   id: uid(),
@@ -20,6 +49,9 @@ export const withTrailingBlank = (rows) =>
 
 export const newEndpoint = () => ({
   id: uid(),
+  title: null, // null = acompanha o nome da aba; só para leitura, não afeta o proxy
+  color: null, // cor de fundo (só visual)
+  regex: false, // método, URL, headers e body da regra são expressões regulares
   method: 'GET',
   url: '',
   headers: [newHeaderRow()],
@@ -92,6 +124,7 @@ export function buildRules(tabs) {
       if (!url) continue
       rules.push({
         Method: ep.method,
+        Regex: !!ep.regex,
         Url: url,
         Headers: buildHeaders(ep.headers),
         Body: ep.body.trim() ? ep.body : null,
@@ -119,7 +152,10 @@ export const serializeTabs = (tabs) =>
     name,
     app,
     active,
-    endpoints: endpoints.map(({ method, url, headers, body, status, response, offline }) => ({
+    endpoints: endpoints.map(({ title, color, regex, method, url, headers, body, status, response, offline }) => ({
+      title,
+      color,
+      regex: !!regex,
       method,
       url,
       headers: headers
@@ -150,10 +186,15 @@ export function normalizeImport(parsed) {
       app: str(t?.app),
       active: t?.active !== false,
       endpoints: eps.map((e) => {
-        const method = str(e?.method).toUpperCase()
+        const regex = e?.regex === true
+        const method = str(e?.method)
         return {
           ...newEndpoint(),
-          method: METHODS.includes(method) ? method : 'GET',
+          title: typeof e?.title === 'string' ? e.title : null,
+          color: colorId(e?.color),
+          regex,
+          // em regex o método é um padrão livre; fora dela, só os métodos da lista
+          method: regex ? method : METHODS.includes(method.toUpperCase()) ? method.toUpperCase() : 'GET',
           url: str(e?.url),
           headers: headerRowsFrom(e?.headers),
           body: str(e?.body),

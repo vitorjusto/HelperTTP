@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from mitmproxy import http, ctx
 
@@ -37,11 +38,14 @@ def norm_headers(headers):
 
 def signature(rule):
     """Duas regras com a mesma assinatura são conflitantes."""
+    regex = bool(rule.get("Regex"))
+    method = rule.get("Method") or ""
     return (
-        (rule.get("Method") or "").upper(),
-        norm_url(rule.get("Url") or ""),
+        regex,
+        method if regex else method.upper(),
+        rule.get("Url") or "" if regex else norm_url(rule.get("Url") or ""),
         norm_headers(rule.get("Headers")),
-        norm_body(rule.get("Body")),
+        rule.get("Body") if regex else norm_body(rule.get("Body")),
     )
 
 
@@ -70,6 +74,12 @@ def get_rules():
             if sig in seen:
                 ctx.log.warn(f"Mockxy: regra #{i} conflita com uma anterior e foi descartada")
                 continue
+            if rule.get("Regex"):
+                try:
+                    compile_rule(rule)
+                except re.error as e:
+                    ctx.log.warn(f"Mockxy: regra #{i} descartada, regex inválida: {e}")
+                    continue
             seen.add(sig)
             valid.append(rule)
 
@@ -110,7 +120,44 @@ def body_matches(rule_body, flow: http.HTTPFlow) -> bool:
     return norm_body(req_body) == norm_body(rule_body)
 
 
+def compile_rule(rule):
+    """Pré-compila os padrões de uma regra com Regex=true (levanta re.error se inválido)."""
+    headers, body = rule.get("Headers"), rule.get("Body")
+    method = rule.get("Method") or ""
+    rule["_re"] = {
+        "method": re.compile(method, re.IGNORECASE) if method else None,  # vazio = qualquer
+        "url": re.compile(rule.get("Url") or ""),
+        "headers": None if headers is None else [
+            (re.compile(h["key"], re.IGNORECASE), re.compile(str(h["value"]))) for h in headers
+        ],
+        "body": None if body is None else re.compile(body, re.DOTALL),
+    }
+
+
+def regex_matches(rule, flow: http.HTTPFlow) -> bool:
+    """
+    Método e nome do header: casam por inteiro, sem diferenciar maiúsculas.
+    URL, valor do header e body: casam se o padrão aparecer em qualquer ponto
+    (use ^ e $ para exigir o texto todo).
+    """
+    rx, req = rule["_re"], flow.request
+    if rx["method"] and not rx["method"].fullmatch(req.method):
+        return False
+    if not rx["url"].search(req.pretty_url):  # URL completa, com query string
+        return False
+    if rx["headers"] is not None:
+        sent = req.headers.items(multi=True)
+        for key_rx, value_rx in rx["headers"]:
+            if not any(key_rx.fullmatch(k) and value_rx.search(v) for k, v in sent):
+                return False
+    if rx["body"] is not None and not rx["body"].search(req.get_text(strict=False) or ""):
+        return False
+    return True
+
+
 def rule_matches(rule, flow: http.HTTPFlow) -> bool:
+    if rule.get("Regex"):
+        return regex_matches(rule, flow)
     return (
         (rule.get("Method") or "").upper() == flow.request.method.upper()
         and url_matches(rule.get("Url") or "", flow)

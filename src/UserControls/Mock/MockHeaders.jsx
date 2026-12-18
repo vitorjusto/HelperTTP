@@ -1,8 +1,8 @@
-import { newHeaderRow, withTrailingBlank } from './mockModel'
+import { newHeaderRow, regexProblem, withTrailingBlank } from './mockModel'
 
 // Editor de headers no estilo do Postman: uma linha por header (ativo + chave + valor).
 // Digitar na última linha (vazia) cria automaticamente a próxima.
-export default function MockHeaders({ rows, onChange }) {
+export default function MockHeaders({ rows, onChange, regex }) {
   const update = (id, patch) =>
     onChange(withTrailingBlank(rows.map((r) => (r.id === id ? { ...r, ...patch } : r))))
 
@@ -12,6 +12,7 @@ export default function MockHeaders({ rows, onChange }) {
   }
 
   const lastId = rows[rows.length - 1]?.id
+  const cls = (v) => `field mono ${regex ? 'rx' : ''} ${regex && regexProblem(v) ? 'invalid' : ''}`
 
   return (
     <div className="headers" role="group" aria-label="Headers">
@@ -28,18 +29,18 @@ export default function MockHeaders({ rows, onChange }) {
               aria-label="Usar este header"
             />
             <input
-              className="field mono"
+              className={cls(r.key)}
               value={r.key}
               onChange={(e) => update(r.id, { key: e.target.value })}
-              placeholder="Chave"
+              placeholder={regex ? 'Chave (regex)' : 'Chave'}
               aria-label="Chave do header"
               spellCheck="false"
             />
             <input
-              className="field mono"
+              className={cls(r.value)}
               value={r.value}
               onChange={(e) => update(r.id, { value: e.target.value })}
-              placeholder="Valor"
+              placeholder={regex ? 'Valor (regex)' : 'Valor'}
               aria-label="Valor do header"
               spellCheck="false"
             />
