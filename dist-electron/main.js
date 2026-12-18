@@ -56,6 +56,76 @@ ipcMain.handle("import-file", async () => {
     return { ok: false, error: e.message };
   }
 });
+const pendingHttp = /* @__PURE__ */ new Map();
+const MAX_TEXT = 10 * 1024 * 1024;
+const MAX_IMAGE = 15 * 1024 * 1024;
+const TEXT_TYPES = /text|json|xml|javascript|html|x-www-form-urlencoded|graphql|yaml|csv|event-stream/i;
+ipcMain.handle("http-request", async (_event, req) => {
+  var _a, _b, _c, _d;
+  const ctrl = new AbortController();
+  pendingHttp.set(req.id, ctrl);
+  const timer = setTimeout(() => ctrl.abort("timeout"), req.timeoutMs ?? 12e4);
+  const started = performance.now();
+  try {
+    const headers = new Headers();
+    for (const [k, v] of req.headers) headers.append(k, v);
+    let body;
+    if (((_a = req.body) == null ? void 0 : _a.kind) === "text") body = req.body.text;
+    if (((_b = req.body) == null ? void 0 : _b.kind) === "form") {
+      const fd = new FormData();
+      for (const [k, v] of req.body.fields) fd.append(k, v);
+      body = fd;
+    }
+    const res = await fetch(req.url, {
+      method: req.method,
+      headers,
+      body: ["GET", "HEAD"].includes(req.method) ? void 0 : body,
+      signal: ctrl.signal,
+      redirect: "follow"
+    });
+    const buf = Buffer.from(await res.arrayBuffer());
+    const time = Math.round(performance.now() - started);
+    const outHeaders = [];
+    res.headers.forEach((v, k) => {
+      if (k !== "set-cookie") outHeaders.push([k, v]);
+    });
+    const cookies = ((_d = (_c = res.headers).getSetCookie) == null ? void 0 : _d.call(_c)) ?? [];
+    for (const c of cookies) outHeaders.push(["set-cookie", c]);
+    const type = res.headers.get("content-type") ?? "";
+    const isText = TEXT_TYPES.test(type) || !type && !buf.subarray(0, 1024).includes(0);
+    const out = isText ? { size: buf.length, text: buf.subarray(0, MAX_TEXT).toString("utf-8"), truncated: buf.length > MAX_TEXT } : {
+      size: buf.length,
+      binary: true,
+      base64: /^image\//i.test(type) && buf.length <= MAX_IMAGE ? buf.toString("base64") : void 0
+    };
+    return {
+      ok: true,
+      status: res.status,
+      statusText: res.statusText,
+      url: res.url,
+      redirected: res.redirected,
+      headers: outHeaders,
+      body: out,
+      time
+    };
+  } catch (e) {
+    if (ctrl.signal.aborted) {
+      if (ctrl.signal.reason === "timeout") return { ok: false, error: "Tempo esgotado: o servidor não respondeu." };
+      return { ok: false, canceled: true };
+    }
+    const err = e;
+    const cause = err.cause ? ` (${err.cause.code ?? ""} ${err.cause.message ?? ""})`.replace("( ", "(") : "";
+    return { ok: false, error: `${err.message}${cause}` };
+  } finally {
+    clearTimeout(timer);
+    pendingHttp.delete(req.id);
+  }
+});
+ipcMain.handle("http-cancel", (_event, id) => {
+  var _a;
+  (_a = pendingHttp.get(id)) == null ? void 0 : _a.abort("canceled");
+  return { ok: true };
+});
 const WATCH_PREFIX = "@@MOCKXY@@";
 const SCRIPTS = { mock: "Proxy.py", watch: "Watch.py", block: "Block.py" };
 const LABELS = { mock: "Mock", watch: "Watch", block: "Block" };

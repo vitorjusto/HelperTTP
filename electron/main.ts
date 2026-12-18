@@ -95,6 +95,102 @@ ipcMain.handle('import-file', async () => {
 })
 
 // ---------------------------------------------------------------
+// Cliente REST (aba Request)
+//
+// A requisição sai daqui (fetch do Node), e não do renderer: assim não há
+// CORS nem headers proibidos pelo navegador. Não passa pelo Python.
+// ---------------------------------------------------------------
+type HttpBody = { kind: 'text'; text: string } | { kind: 'form'; fields: [string, string][] } | null
+type HttpRequest = {
+  id: string
+  method: string
+  url: string
+  headers: [string, string][]
+  body: HttpBody
+  timeoutMs?: number
+}
+
+const pendingHttp = new Map<string, AbortController>()
+const MAX_TEXT = 10 * 1024 * 1024 // corpo de texto devolvido ao front (o resto é cortado)
+const MAX_IMAGE = 15 * 1024 * 1024
+const TEXT_TYPES = /text|json|xml|javascript|html|x-www-form-urlencoded|graphql|yaml|csv|event-stream/i
+
+ipcMain.handle('http-request', async (_event, req: HttpRequest) => {
+  const ctrl = new AbortController()
+  pendingHttp.set(req.id, ctrl)
+  const timer = setTimeout(() => ctrl.abort('timeout'), req.timeoutMs ?? 120_000)
+  const started = performance.now()
+
+  try {
+    const headers = new Headers()
+    for (const [k, v] of req.headers) headers.append(k, v)
+
+    let body: string | FormData | undefined
+    if (req.body?.kind === 'text') body = req.body.text
+    if (req.body?.kind === 'form') {
+      const fd = new FormData()
+      for (const [k, v] of req.body.fields) fd.append(k, v)
+      body = fd // o fetch gera o Content-Type com o boundary
+    }
+
+    const res = await fetch(req.url, {
+      method: req.method,
+      headers,
+      body: ['GET', 'HEAD'].includes(req.method) ? undefined : body,
+      signal: ctrl.signal,
+      redirect: 'follow',
+    })
+    const buf = Buffer.from(await res.arrayBuffer())
+    const time = Math.round(performance.now() - started)
+
+    // set-cookie pode vir repetido: lê separadamente
+    const outHeaders: [string, string][] = []
+    res.headers.forEach((v, k) => {
+      if (k !== 'set-cookie') outHeaders.push([k, v])
+    })
+    const cookies: string[] = (res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() ?? []
+    for (const c of cookies) outHeaders.push(['set-cookie', c])
+
+    const type = res.headers.get('content-type') ?? ''
+    const isText = TEXT_TYPES.test(type) || (!type && !buf.subarray(0, 1024).includes(0))
+    const out = isText
+      ? { size: buf.length, text: buf.subarray(0, MAX_TEXT).toString('utf-8'), truncated: buf.length > MAX_TEXT }
+      : {
+          size: buf.length,
+          binary: true,
+          base64: /^image\//i.test(type) && buf.length <= MAX_IMAGE ? buf.toString('base64') : undefined,
+        }
+
+    return {
+      ok: true,
+      status: res.status,
+      statusText: res.statusText,
+      url: res.url,
+      redirected: res.redirected,
+      headers: outHeaders,
+      body: out,
+      time,
+    }
+  } catch (e) {
+    if (ctrl.signal.aborted) {
+      if (ctrl.signal.reason === 'timeout') return { ok: false, error: 'Tempo esgotado: o servidor não respondeu.' }
+      return { ok: false, canceled: true }
+    }
+    const err = e as Error & { cause?: { code?: string; message?: string } }
+    const cause = err.cause ? ` (${err.cause.code ?? ''} ${err.cause.message ?? ''})`.replace('( ', '(') : ''
+    return { ok: false, error: `${err.message}${cause}` }
+  } finally {
+    clearTimeout(timer)
+    pendingHttp.delete(req.id)
+  }
+})
+
+ipcMain.handle('http-cancel', (_event, id: string) => {
+  pendingHttp.get(id)?.abort('canceled')
+  return { ok: true }
+})
+
+// ---------------------------------------------------------------
 // mitmproxy
 //
 // Só existe UM proxy por vez (o modo "local" do mitmproxy aceita um único

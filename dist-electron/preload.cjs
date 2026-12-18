@@ -38,5 +38,8 @@ electron.contextBridge.exposeInMainWorld("api", {
   onWatchEvent: listen("watch-event"),
   onBlockEvent: listen("block-event"),
   exportFile: (defaultName, data) => electron.ipcRenderer.invoke("export-file", { defaultName, data }),
-  importFile: () => electron.ipcRenderer.invoke("import-file")
+  importFile: () => electron.ipcRenderer.invoke("import-file"),
+  // aba Request: a requisição é feita pelo processo principal
+  httpRequest: (req) => electron.ipcRenderer.invoke("http-request", req),
+  cancelHttpRequest: (id) => electron.ipcRenderer.invoke("http-cancel", id)
 });

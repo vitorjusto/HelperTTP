@@ -47,4 +47,15 @@ contextBridge.exposeInMainWorld('api', {
   exportFile: (defaultName: string, data: string) =>
     ipcRenderer.invoke('export-file', { defaultName, data }),
   importFile: () => ipcRenderer.invoke('import-file'),
+
+  // aba Request: a requisição é feita pelo processo principal
+  httpRequest: (req: {
+    id: string
+    method: string
+    url: string
+    headers: [string, string][]
+    body: { kind: 'text'; text: string } | { kind: 'form'; fields: [string, string][] } | null
+    timeoutMs?: number
+  }) => ipcRenderer.invoke('http-request', req),
+  cancelHttpRequest: (id: string) => ipcRenderer.invoke('http-cancel', id),
 })

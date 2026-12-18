@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import MockBase from './UserControls/Mock/MockBase'
 import WatchBase from './UserControls/Watch/WatchBase'
 import BlockBase from './UserControls/Block/BlockBase'
+import RequestBase from './UserControls/Request/RequestBase'
 import { useProxyStatus } from './Helpers/useProxyStatus'
 import { dialog } from './Helpers/swal'
 import './styles.css'
 import './themes.css'
 
 export default function App() {
-  const [view, setView] = useState('mock') // 'mock' | 'watch' | 'block'
+  const [view, setView] = useState('request') // 'request' | 'mock' | 'watch' | 'block'
   const proxy = useProxyStatus()
 
   // proxy que caiu sozinho (ex.: sem permissão de administrador): mostra o final do log
@@ -28,16 +29,20 @@ export default function App() {
     </button>
   )
 
-  // As duas telas ficam montadas (só escondidas) para não perder abas nem a lista capturada.
+  // As telas ficam montadas (só escondidas) para não perder abas nem a lista capturada.
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Seções">
+        {nav('request', 'Request')}
         {nav('mock', 'Mock')}
         {nav('watch', 'Watch')}
         {nav('block', 'Block')}
       </aside>
 
       <main className="main">
+        <div className="view" hidden={view !== 'request'}>
+          <RequestBase />
+        </div>
         <div className="view" hidden={view !== 'mock'}>
           <MockBase proxy={proxy} />
         </div>
