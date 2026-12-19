@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CopyField from '../../Controls/CopyField'
 import { formatDuration, formatSize, getHeader, prettyBody, statusClass } from './watchFormat'
 
 function Headers({ headers }) {
@@ -29,7 +30,9 @@ function Body({ body, headers }) {
       {body.truncated && (
         <p className="empty">Corpo cortado: mostrando o início de {formatSize(body.size)}.</p>
       )}
-      <pre className="body mono">{prettyBody(body.text, type)}</pre>
+      <CopyField text={() => prettyBody(body.text, type)}>
+        <pre className="body mono">{prettyBody(body.text, type)}</pre>
+      </CopyField>
     </>
   )
 }

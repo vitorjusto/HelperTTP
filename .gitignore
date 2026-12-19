@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# mitmproxy baixado por "npm run mitm:fetch" (vai para o instalador, não para o git)
+resources/mitm/bin
+__pycache__
+release

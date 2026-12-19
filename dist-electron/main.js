@@ -1,9 +1,26 @@
 import { app, ipcMain, dialog, BrowserWindow } from "electron";
 import { fileURLToPath } from "node:url";
-import { spawn, execSync } from "node:child_process";
+import { spawn, execSync, execFile } from "node:child_process";
+import { existsSync, cpSync } from "node:fs";
+import os from "node:os";
+import { X509Certificate } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 const __dirname$1 = path.dirname(fileURLToPath(import.meta.url));
+const APP_NAME = "HelperTTP";
+app.setName(APP_NAME);
+if (process.platform === "win32") app.setAppUserModelId("com.helperttp.app");
+{
+  const userData = path.join(app.getPath("appData"), APP_NAME);
+  const legacy = ["Mockxy", "mockxy"].map((n) => path.join(app.getPath("appData"), n)).find((p) => existsSync(p));
+  if (!existsSync(userData) && legacy) {
+    try {
+      cpSync(legacy, userData, { recursive: true });
+    } catch {
+    }
+  }
+  app.setPath("userData", userData);
+}
 process.env.APP_ROOT = path.join(__dirname$1, "..");
 const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 const MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
@@ -11,8 +28,8 @@ const RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
 let win;
 let current = null;
-const TEMP_DIR = path.join(app.getPath("userData"), "Mockxy");
-const MITMDUMP = process.platform === "win32" ? "mitmdump.exe" : "mitmdump";
+const TEMP_DIR = path.join(app.getPath("userData"), "temp");
+const MITMDUMP_EXE = process.platform === "win32" ? "mitmdump.exe" : "mitmdump";
 ipcMain.handle(
   "save-temp-file",
   async (_event, { name, data }) => {
@@ -132,6 +149,10 @@ const LABELS = { mock: "Mock", watch: "Watch", block: "Block" };
 function mitmDir() {
   return app.isPackaged ? path.join(process.resourcesPath, "mitm") : path.join(process.env.APP_ROOT, "resources", "mitm");
 }
+function mitmdumpPath() {
+  const bundled = path.join(mitmDir(), "bin", MITMDUMP_EXE);
+  return existsSync(bundled) ? bundled : MITMDUMP_EXE;
+}
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -162,7 +183,7 @@ ipcMain.handle(
     if (owner !== "mock") args.push("--set", "flow_detail=0");
     const env = { ...process.env };
     if (jsonPath) env.MOCKXY_JSON = jsonPath;
-    const proc = spawn(MITMDUMP, args, {
+    const proc = spawn(mitmdumpPath(), args, {
       env,
       windowsHide: true
       // sem janela de console no Windows
@@ -213,7 +234,7 @@ ipcMain.handle(
         if (current === me) current = null;
         resolve({
           ok: false,
-          error: err.code === "ENOENT" ? "mitmdump não encontrado. Instale o mitmproxy e adicione ao PATH." : err.message
+          error: err.code === "ENOENT" ? 'mitmdump não encontrado. Rode "npm run mitm:fetch" (ou instale o mitmproxy e adicione ao PATH).' : err.message
         });
       });
       proc.once("spawn", () => {
@@ -246,12 +267,44 @@ function stopMitm() {
   }
   return exited;
 }
+const CA_FILE = path.join(os.homedir(), ".mitmproxy", "mitmproxy-ca-cert.cer");
+const run = (file, args) => new Promise((resolve) => {
+  execFile(
+    file,
+    args,
+    { windowsHide: true },
+    (err, stdout, stderr) => resolve({ code: err ? typeof err.code === "number" ? err.code : 1 : 0, out: `${stdout}${stderr}` })
+  );
+});
+async function caThumbprint() {
+  try {
+    const cert = new X509Certificate(await fs.readFile(CA_FILE));
+    return cert.fingerprint.replace(/:/g, "").toLowerCase();
+  } catch {
+    return null;
+  }
+}
+ipcMain.handle("cert-status", async () => {
+  if (process.platform !== "win32") return { supported: false };
+  if (!existsSync(CA_FILE)) return { supported: true, exists: false, installed: false };
+  const thumb = await caThumbprint();
+  if (!thumb) return { supported: true, exists: true, installed: false };
+  const r = await run("certutil", ["-user", "-verifystore", "Root", thumb]);
+  return { supported: true, exists: true, installed: r.code === 0 };
+});
+ipcMain.handle("install-cert", async () => {
+  if (process.platform !== "win32") return { ok: false, error: "Disponível só no Windows." };
+  if (!existsSync(CA_FILE)) return { ok: false, error: "Certificado ainda não gerado. Inicie o proxy uma vez." };
+  const r = await run("certutil", ["-user", "-addstore", "Root", CA_FILE]);
+  return r.code === 0 ? { ok: true } : { ok: false, error: r.out.trim() || `certutil saiu com código ${r.code}` };
+});
 app.on("before-quit", () => {
   stopMitm();
 });
 function createWindow() {
   win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC, "electron-vite.svg"),
+    title: APP_NAME,
+    icon: path.join(process.env.VITE_PUBLIC, "app-icon.png"),
     webPreferences: {
       preload: path.join(__dirname$1, "preload.cjs"),
       contextIsolation: true,
@@ -259,12 +312,13 @@ function createWindow() {
       sandbox: false
     }
   });
+  win.menuBarVisible = false;
+  win.setMinimumSize(700, 700);
   win.webContents.on("did-finish-load", () => {
     win == null ? void 0 : win.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
   });
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL);
-    win.webContents.openDevTools();
   } else {
     win.loadFile(path.join(RENDERER_DIST, "index.html"));
   }
@@ -282,6 +336,7 @@ app.on("activate", () => {
 });
 app.whenReady().then(createWindow);
 export {
+  APP_NAME,
   MAIN_DIST,
   RENDERER_DIST,
   VITE_DEV_SERVER_URL

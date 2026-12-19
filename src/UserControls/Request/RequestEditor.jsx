@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import KeyValueTable from './KeyValueTable'
+import CopyField from '../../Controls/CopyField'
 import ResponseView from './ResponseView'
 import {
   AUTH_TYPES,
@@ -140,6 +141,7 @@ function BodyPanel({ body, method, onChange }) {
       {body.mode === 'none' && <p className="empty">Esta requisição não tem corpo.</p>}
       {body.mode === 'raw' && (
         <>
+          <CopyField text={body.raw}>
           <textarea
             className="field mono rq-raw"
             value={body.raw}
@@ -158,6 +160,7 @@ function BodyPanel({ body, method, onChange }) {
             spellCheck="false"
             aria-label="Corpo"
           />
+          </CopyField>
           {jsonError && <p className="bad small">JSON inválido: {jsonError}</p>}
         </>
       )}

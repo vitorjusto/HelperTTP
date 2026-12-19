@@ -1,10 +1,35 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { fileURLToPath } from 'node:url'
-import { spawn, execSync, ChildProcess } from 'node:child_process'
+import { spawn, execSync, execFile, ChildProcess } from 'node:child_process'
+import { cpSync, existsSync } from 'node:fs'
+import os from 'node:os'
+import { X509Certificate } from 'node:crypto'
 import fs from 'node:fs/promises' // mkdir, writeFile, rm (com await)
 import path from 'node:path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+// ---------------------------------------------------------------
+// Nome do app: HelperTTP (antes "Mockxy")
+//
+// A pasta de dados (localStorage com coleções, abas etc.) segue o nome do app.
+// Na primeira execução com o nome novo, copia a pasta antiga para não perder nada.
+// ---------------------------------------------------------------
+export const APP_NAME = 'HelperTTP'
+app.setName(APP_NAME)
+if (process.platform === 'win32') app.setAppUserModelId('com.helperttp.app') // ícone/agrupamento na barra de tarefas
+{
+  const userData = path.join(app.getPath('appData'), APP_NAME)
+  const legacy = ['Mockxy', 'mockxy'].map((n) => path.join(app.getPath('appData'), n)).find((p) => existsSync(p))
+  if (!existsSync(userData) && legacy) {
+    try {
+      cpSync(legacy, userData, { recursive: true })
+    } catch {
+      /* arquivos em uso: segue com a pasta nova vazia */
+    }
+  }
+  app.setPath('userData', userData)
+}
 
 // The built directory structure
 //
@@ -31,8 +56,8 @@ type Owner = 'mock' | 'watch' | 'block'
 type Running = { proc: ChildProcess; owner: Owner; stopping: boolean; tail: string[] }
 let current: Running | null = null
 
-const TEMP_DIR = path.join(app.getPath('userData'), 'Mockxy')
-const MITMDUMP = process.platform === 'win32' ? 'mitmdump.exe' : 'mitmdump'
+const TEMP_DIR = path.join(app.getPath('userData'), 'temp')
+const MITMDUMP_EXE = process.platform === 'win32' ? 'mitmdump.exe' : 'mitmdump'
 
 // ---------------------------------------------------------------
 // Arquivo temporário
@@ -210,6 +235,13 @@ function mitmDir() {
     : path.join(process.env.APP_ROOT!, 'resources', 'mitm')
 }
 
+// usa o mitmdump empacotado em resources/mitm/bin (npm run mitm:fetch);
+// se não existir (ex.: dev sem baixar), cai no mitmdump do PATH
+function mitmdumpPath() {
+  const bundled = path.join(mitmDir(), 'bin', MITMDUMP_EXE)
+  return existsSync(bundled) ? bundled : MITMDUMP_EXE
+}
+
 function send(channel: string, payload: unknown) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
 }
@@ -255,7 +287,7 @@ ipcMain.handle(
     const env = { ...process.env }
     if (jsonPath) env.MOCKXY_JSON = jsonPath // o python lê o JSON por aqui
 
-    const proc = spawn(MITMDUMP, args, {
+    const proc = spawn(mitmdumpPath(), args, {
       env,
       windowsHide: true, // sem janela de console no Windows
     })
@@ -313,7 +345,7 @@ ipcMain.handle(
           ok: false,
           error:
             err.code === 'ENOENT'
-              ? 'mitmdump não encontrado. Instale o mitmproxy e adicione ao PATH.'
+              ? 'mitmdump não encontrado. Rode "npm run mitm:fetch" (ou instale o mitmproxy e adicione ao PATH).'
               : err.message,
         })
       })
@@ -351,6 +383,49 @@ function stopMitm(): Promise<void> {
 }
 
 // ---------------------------------------------------------------
+// Certificado da CA do mitmproxy
+//
+// O mitmdump gera a CA em ~/.mitmproxy na primeira execução. Para o HTTPS ser
+// interceptado sem erro, ela precisa estar em "Autoridades de Certificação Raiz
+// Confiáveis" do Windows (repositório do usuário).
+// ---------------------------------------------------------------
+const CA_FILE = path.join(os.homedir(), '.mitmproxy', 'mitmproxy-ca-cert.cer')
+
+const run = (file: string, args: string[]) =>
+  new Promise<{ code: number; out: string }>((resolve) => {
+    execFile(file, args, { windowsHide: true }, (err, stdout, stderr) =>
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: `${stdout}${stderr}` }),
+    )
+  })
+
+// impressão digital (SHA-1) do certificado, para saber se ESTA CA já está instalada
+// (calculada aqui: a saída do certutil muda com o idioma do Windows)
+async function caThumbprint(): Promise<string | null> {
+  try {
+    const cert = new X509Certificate(await fs.readFile(CA_FILE))
+    return cert.fingerprint.replace(/:/g, '').toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+ipcMain.handle('cert-status', async () => {
+  if (process.platform !== 'win32') return { supported: false }
+  if (!existsSync(CA_FILE)) return { supported: true, exists: false, installed: false }
+  const thumb = await caThumbprint()
+  if (!thumb) return { supported: true, exists: true, installed: false }
+  const r = await run('certutil', ['-user', '-verifystore', 'Root', thumb])
+  return { supported: true, exists: true, installed: r.code === 0 }
+})
+
+ipcMain.handle('install-cert', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: 'Disponível só no Windows.' }
+  if (!existsSync(CA_FILE)) return { ok: false, error: 'Certificado ainda não gerado. Inicie o proxy uma vez.' }
+  const r = await run('certutil', ['-user', '-addstore', 'Root', CA_FILE])
+  return r.code === 0 ? { ok: true } : { ok: false, error: r.out.trim() || `certutil saiu com código ${r.code}` }
+})
+
+// ---------------------------------------------------------------
 // Limpeza ao sair (um único listener, síncrono)
 // ---------------------------------------------------------------
 app.on('before-quit', () => {
@@ -362,7 +437,8 @@ app.on('before-quit', () => {
 // ---------------------------------------------------------------
 function createWindow() {
   win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC!, 'electron-vite.svg'),
+    title: APP_NAME,
+    icon: path.join(process.env.VITE_PUBLIC!, 'app-icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -371,13 +447,16 @@ function createWindow() {
     },
   })
 
+  win.menuBarVisible = false
+  win.setMinimumSize(700, 700)
+  
   win.webContents.on('did-finish-load', () => {
     win?.webContents.send('main-process-message', new Date().toLocaleString())
   })
 
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL)
-    win.webContents.openDevTools() // remova quando não precisar mais
+    // win.webContents.openDevTools() // remova quando não precisar mais
   } else {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }

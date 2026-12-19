@@ -1,9 +1,9 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "YourAppID",
+  "appId": "com.helperttp.app",
   "asar": true,
-  "productName": "YourAppName",
+  "productName": "HelperTTP",
   "directories": {
     "output": "release/${version}"
   },
@@ -26,10 +26,15 @@
         ]
       }
     ],
+    // o modo "local" do mitmproxy (WinDivert) precisa de administrador
+    "icon": "build/icon.ico",
     "requestedExecutionLevel": "requireAdministrator",
     "artifactName": "${productName}-Windows-${version}-Setup.${ext}"
   },
   "nsis": {
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "shortcutName": "HelperTTP",
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
@@ -41,8 +46,14 @@
     ],
     "artifactName": "${productName}-Linux-${version}.${ext}"
   },
-  // copia resources/mitm (Proxy.py e Watch.py) para <app>/resources/mitm no app instalado
+  // copia resources/mitm para <app>/resources/mitm no app instalado:
+  //   Proxy.py / Watch.py / Block.py  -> scripts do mitmdump
+  //   bin/mitmdump.exe                -> mitmproxy standalone (npm run mitm:fetch), não precisa de Python no PC
   "extraResources": [
-    { "from": "resources/mitm", "to": "mitm" }
+    {
+      "from": "resources/mitm",
+      "to": "mitm",
+      "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
+    }
   ]
 }

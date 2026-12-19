@@ -1,4 +1,4 @@
-// Exportar / importar coleções (formato do Mockxy ou Postman v2.1).
+// Exportar / importar coleções (formato do HelperTTP ou Postman v2.1).
 import { dialog, toast } from '../../Helpers/swal'
 import { fromPostman, isPostman, serializeCollection, toPostman } from './requestModel'
 
@@ -18,7 +18,7 @@ export async function exportCollections(list) {
       : 'Em qual formato? No formato Postman é gerado um arquivo por coleção.',
     showDenyButton: true,
     showCancelButton: true,
-    confirmButtonText: 'Mockxy',
+    confirmButtonText: 'HelperTTP',
     denyButtonText: 'Postman v2.1',
     cancelButtonText: 'Cancelar',
   })
@@ -27,8 +27,8 @@ export async function exportCollections(list) {
   const files = choice.isConfirmed
     ? [
         {
-          name: single ? `${slug(list[0].name)}.mockxy.json` : 'mockxy-collections.json',
-          data: { app: 'Mockxy', kind: 'collections', version: 1, collections: list.map(serializeCollection) },
+          name: single ? `${slug(list[0].name)}.helperttp.json` : 'helperttp-collections.json',
+          data: { app: 'HelperTTP', kind: 'collections', version: 1, collections: list.map(serializeCollection) },
         },
       ]
     : list.map((c) => ({ name: `${slug(c.name)}.postman_collection.json`, data: toPostman(c) }))
@@ -66,7 +66,7 @@ export async function importCollections() {
   else if (data?.name && Array.isArray(data?.items)) list = [data] // uma coleção solta
 
   if (!list?.length) {
-    await fail('Formato não reconhecido', 'Use um arquivo exportado pelo Mockxy ou uma coleção do Postman (v2.1).')
+    await fail('Formato não reconhecido', 'Use um arquivo exportado pelo HelperTTP (ou Mockxy) ou uma coleção do Postman (v2.1).')
     return null
   }
 

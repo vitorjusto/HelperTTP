@@ -48,6 +48,10 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('export-file', { defaultName, data }),
   importFile: () => ipcRenderer.invoke('import-file'),
 
+  // certificado da CA do mitmproxy (Windows)
+  certStatus: () => ipcRenderer.invoke('cert-status'),
+  installCert: () => ipcRenderer.invoke('install-cert'),
+
   // aba Request: a requisição é feita pelo processo principal
   httpRequest: (req: {
     id: string

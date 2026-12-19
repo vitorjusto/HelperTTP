@@ -15,7 +15,7 @@ from mitmproxy.dns import response_codes
 from mitmproxy.proxy.server_hooks import ServerConnectionHookData
 
 PREFIX = "@@MOCKXY@@"
-REASON = "Bloqueado pelo Mockxy"
+REASON = "Bloqueado pelo HelperTTP"
 
 
 def emit(kind: str, target: str) -> None:

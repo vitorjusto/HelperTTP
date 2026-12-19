@@ -39,6 +39,9 @@ electron.contextBridge.exposeInMainWorld("api", {
   onBlockEvent: listen("block-event"),
   exportFile: (defaultName, data) => electron.ipcRenderer.invoke("export-file", { defaultName, data }),
   importFile: () => electron.ipcRenderer.invoke("import-file"),
+  // certificado da CA do mitmproxy (Windows)
+  certStatus: () => electron.ipcRenderer.invoke("cert-status"),
+  installCert: () => electron.ipcRenderer.invoke("install-cert"),
   // aba Request: a requisição é feita pelo processo principal
   httpRequest: (req) => electron.ipcRenderer.invoke("http-request", req),
   cancelHttpRequest: (id) => electron.ipcRenderer.invoke("http-cancel", id)

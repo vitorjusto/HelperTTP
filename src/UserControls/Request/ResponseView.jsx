@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { formatDuration, formatSize, getHeader, prettyBody, statusClass } from '../Watch/watchFormat'
-import { toast } from '../../Helpers/swal'
+import CopyField from '../../Controls/CopyField'
 
 const PRETTY_LIMIT = 2 * 1024 * 1024 // acima disso mostra cru (indentar fica lento)
 
@@ -17,15 +17,6 @@ export default function ResponseView({ response }) {
     if (mode === 'raw' || text.length > PRETTY_LIMIT) return text
     return prettyBody(text, type)
   }, [res, mode, text, type])
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(tab === 'headers' ? res.headers.map(([k, v]) => `${k}: ${v}`).join('\n') : shown)
-      toast.fire({ icon: 'success', title: 'Copiado' })
-    } catch {
-      toast.fire({ icon: 'error', title: 'Não foi possível copiar' })
-    }
-  }
 
   if (!response) {
     return (
@@ -49,7 +40,9 @@ export default function ResponseView({ response }) {
     return (
       <section className="card rq-response blank">
         <p className="bad">Não foi possível obter resposta</p>
-        <pre className="body mono rq-error">{response.error}</pre>
+        <CopyField text={response.error} className="rq-error-wrap">
+          <pre className="body mono rq-error">{response.error}</pre>
+        </CopyField>
       </section>
     )
   }
@@ -95,10 +88,6 @@ export default function ResponseView({ response }) {
                 </button>
               </div>
               <span className="empty small">{type.split(';')[0]}</span>
-              <span className="spacer" />
-              <button className="ghost text" onClick={copy}>
-                Copiar
-              </button>
             </div>
           )}
           <div className="rq-res-body">
@@ -109,7 +98,9 @@ export default function ResponseView({ response }) {
             ) : text ? (
               <>
                 {res.body.truncated && <p className="empty small">Corpo cortado: mostrando o início de {formatSize(res.body.size)}.</p>}
-                <pre className="body mono">{shown}</pre>
+                <CopyField text={shown} className="grow-field">
+                  <pre className="body mono">{shown}</pre>
+                </CopyField>
               </>
             ) : (
               <p className="empty">Sem corpo.</p>
@@ -120,20 +111,16 @@ export default function ResponseView({ response }) {
 
       {tab === 'headers' && (
         <div className="rq-res-body">
-          <div className="rq-res-tools">
-            <span className="spacer" />
-            <button className="ghost text" onClick={copy}>
-              Copiar
-            </button>
-          </div>
-          <dl className="kv mono">
-            {res.headers.map(([k, v], i) => (
-              <div key={i}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <CopyField text={() => res.headers.map(([k, v]) => `${k}: ${v}`).join('\n')} label="Copiar headers">
+            <dl className="kv mono rq-res-headers">
+              {res.headers.map(([k, v], i) => (
+                <div key={i}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </CopyField>
         </div>
       )}
     </section>

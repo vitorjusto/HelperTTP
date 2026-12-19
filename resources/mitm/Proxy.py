@@ -72,13 +72,13 @@ def get_rules():
         for i, rule in enumerate(raw, start=1):
             sig = signature(rule)
             if sig in seen:
-                ctx.log.warn(f"Mockxy: regra #{i} conflita com uma anterior e foi descartada")
+                ctx.log.warn(f"HelperTTP: regra #{i} conflita com uma anterior e foi descartada")
                 continue
             if rule.get("Regex"):
                 try:
                     compile_rule(rule)
                 except re.error as e:
-                    ctx.log.warn(f"Mockxy: regra #{i} descartada, regex inválida: {e}")
+                    ctx.log.warn(f"HelperTTP: regra #{i} descartada, regex inválida: {e}")
                     continue
             seen.add(sig)
             valid.append(rule)
@@ -87,9 +87,9 @@ def get_rules():
         valid.sort(key=specificity, reverse=True)
 
         _rules, _mtime = valid, mtime
-        ctx.log.info(f"Mockxy: {len(valid)} regras carregadas")
+        ctx.log.info(f"HelperTTP: {len(valid)} regras carregadas")
     except Exception as e:
-        ctx.log.error(f"Mockxy: erro lendo JSON: {e}")
+        ctx.log.error(f"HelperTTP: erro lendo JSON: {e}")
     return _rules
 
 
@@ -178,7 +178,7 @@ def request(flow: http.HTTPFlow):
         # conexão falhar, como se estivesse offline), em vez de devolver o mock
         if rule.get("Offline"):
             flow.kill()
-            ctx.log.info(f"Mockxy: {flow.request.method} {flow.request.pretty_url} -> sem internet")
+            ctx.log.info(f"HelperTTP: {flow.request.method} {flow.request.pretty_url} -> sem internet")
             return
 
         # aceita "ResponseBody" e também "ResponseBoby" (grafia antiga)
@@ -197,5 +197,5 @@ def request(flow: http.HTTPFlow):
                 ctype = "text/plain; charset=utf-8"
 
         flow.response = http.Response.make(status, content, {"Content-Type": ctype})
-        ctx.log.info(f"Mockxy: {flow.request.method} {flow.request.pretty_url} -> {status}")
+        ctx.log.info(f"HelperTTP: {flow.request.method} {flow.request.pretty_url} -> {status}")
         return  # a requisição nem chega ao servidor real

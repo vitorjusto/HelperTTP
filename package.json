@@ -1,13 +1,14 @@
 {
-  "name": "mockxy",
+  "name": "helperttp",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && electron-builder",
+    "build": "node scripts/fetch-mitmproxy.mjs && tsc && vite build && electron-builder",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mitm:fetch": "node scripts/fetch-mitmproxy.mjs"
   },
   "dependencies": {
     "react": "^18.2.0",
@@ -30,5 +31,7 @@
     "vite-plugin-electron": "^0.28.6",
     "vite-plugin-electron-renderer": "^0.14.5"
   },
-  "main": "dist-electron/main.js"
+  "main": "dist-electron/main.js",
+  "productName": "HelperTTP",
+  "description": "HelperTTP: cliente REST, mock, watch e block de tráfego HTTP"
 }

@@ -20,7 +20,7 @@ export async function exportTabs(tabs, selectedTab) {
   if (choice.isDismissed) return
 
   const current = choice.isConfirmed
-  const payload = { app: 'Mockxy', version: 1, tabs: serializeTabs(current ? [selectedTab] : tabs) }
+  const payload = { app: 'HelperTTP', version: 1, tabs: serializeTabs(current ? [selectedTab] : tabs) }
   const fileName = current ? `${slug(selectedTab.name)}.json` : 'mockxy-tabs.json'
 
   const res = await window.api.exportFile(fileName, JSON.stringify(payload, null, 2))

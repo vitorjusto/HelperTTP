@@ -221,3 +221,9 @@ textarea.field.rq-raw { min-height: 160px; tab-size: 2; line-height: 1.5; }
 @media (max-width: 900px) {
   .rq { grid-template-columns: 1fr; grid-template-rows: minmax(160px, 34vh) 1fr; }
 }
+
+/* campos com botão de copiar */
+.rq-res-body > .copyfield.grow-field { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rq-res-body > .copyfield.grow-field > .body { flex: 1; }
+.rq-error-wrap { max-width: 100%; text-align: left; }
+.rq-res-headers { padding: 10px 44px 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }

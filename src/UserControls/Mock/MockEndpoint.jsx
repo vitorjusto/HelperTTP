@@ -1,4 +1,5 @@
 import { COLORS, METHODS, regexProblem } from './mockModel'
+import CopyField from '../../Controls/CopyField'
 import MockHeaders from './MockHeaders'
 import ColorPicker from './ColorPicker'
 import InfoTip from './InfoTip'
@@ -107,6 +108,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
       </div>
 
       <MockHeaders rows={ep.headers} regex={rx} onChange={(headers) => onChange({ headers })} />
+      <CopyField text={ep.body}>
       <textarea
         className={fieldCls(ep.body)}
         rows={3}
@@ -116,6 +118,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
         aria-label="Body"
         spellCheck="false"
       />
+      </CopyField>
 
       <hr />
 
@@ -144,6 +147,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
             <i aria-hidden="true" />
           </label>
         </div>
+        <CopyField text={ep.response}>
         <textarea
           className="field response mono"
           rows={5}
@@ -154,6 +158,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
           spellCheck="false"
           disabled={ep.offline}
         />
+        </CopyField>
       </div>
     </section>
   )

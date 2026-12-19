@@ -38,7 +38,7 @@ function exampleCollection() {
     ...newRequest('Criar post'),
     method: 'POST',
     url: '{{baseUrl}}/posts',
-    body: { ...newRequest().body, mode: 'raw', rawType: 'json', raw: '{\n  "title": "Olá",\n  "body": "Mockxy",\n  "userId": 1\n}' },
+    body: { ...newRequest().body, mode: 'raw', rawType: 'json', raw: '{\n  "title": "Olá",\n  "body": "HelperTTP",\n  "userId": 1\n}' },
   }
   const folder = { ...newFolder('Posts'), items: [r1, r2] }
   return { ...c, items: [folder] }
