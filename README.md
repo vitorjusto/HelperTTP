@@ -1,30 +1,221 @@
-# React + TypeScript + Vite
+<p align="center">
+  <img src="public/Logo.png" alt="HelperTTP" width="120" />
+</p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+<h1 align="center">HelperTTP</h1>
 
-Currently, two official plugins are available:
+<p align="center">
+  App de desktop para Windows para testar, simular, observar e bloquear tráfego HTTP.<br/>
+  Cliente REST no estilo do Postman + mock de respostas + monitor de requisições + firewall por aplicativo.
+</p>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+---
 
-## Expanding the ESLint configuration
+## Funcionalidades
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+### Request: cliente REST
+Faz requisições HTTP. A interface segue o estilo do Postman.
 
-- Configure the top-level `parserOptions` property like this:
+- **Coleções** na lateral, com **pastas e subpastas**. Dá para arrastar e soltar, renomear com duplo clique, duplicar, excluir e filtrar.
+- **Variáveis de ambiente por coleção** (`{{baseUrl}}`, `{{token}}`…), aceitas na URL, nos params, nos headers, na auth e no body. O app avisa quando falta alguma.
+- Configuração da requisição em abas: **Params** (sincronizado com a URL), **Auth** (Bearer, Basic, API Key no header ou no query), **Headers** e **Body** (raw JSON/Text/XML/HTML/JS, x-www-form-urlencoded, form-data).
+- **Resposta** com status, tempo, tamanho, body em Pretty/Raw, prévia de imagem e headers (inclusive vários `Set-Cookie`).
+- Várias requisições abertas em **abas**, com aviso de alterações não salvas. **Ctrl+Enter** envia, **Ctrl+S** salva e dá para **cancelar** uma requisição em andamento.
+- **Importar/exportar** no formato do HelperTTP ou **Postman Collection v2.1**.
+- As requisições saem do processo principal do Electron (`fetch` do Node), então não esbarram em CORS. Não passam pelo mitmproxy nem pelo Python.
 
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+### Mock: respostas simuladas
+Intercepta o tráfego de aplicativos escolhidos e devolve respostas definidas por você.
+
+- **Abas de regras**, cada uma com nome, aplicativos-alvo (ex.: `chrome, Postman`; vazio = todos) e chave de ativa/inativa.
+- Cada regra diz o que procurar na requisição (método, URL e, se quiser, headers e body) e o que devolver (status e body). Tem também título e cor para organizar.
+- Quando mais de uma regra serve para a mesma requisição, vale a mais específica (a que também confere headers ou body).
+- Modo **regex** para método, URL, headers e body.
+- Body em JSON é comparado pela estrutura, então espaços e ordem das chaves não importam.
+- Modo **"sem internet"**, que derruba a conexão em vez de responder.
+- As regras são recarregadas enquanto o proxy roda, sem reiniciar.
+- Importar/exportar as abas em JSON.
+
+### Watch: monitor de tráfego
+Mostra em tempo real as requisições de um aplicativo (ou de todos): método, URL, status, tempo, tamanho, headers e body da requisição e da resposta. A lista pode ser filtrada.
+
+### Block: firewall por aplicativo
+Corta toda a rede (TCP, UDP, DNS e HTTP) dos aplicativos escolhidos e lista o que foi bloqueado. O resto da máquina não é afetado.
+
+### Outros
+- **Botão de copiar** nos campos de várias linhas (aparece ao passar o mouse, como nos blocos de código do Notion).
+- **Instalação do certificado** HTTPS do mitmproxy com um clique, na primeira vez que um proxy roda num PC novo.
+- Coleções, abas e regras ficam salvas entre as sessões.
+
+---
+
+## Como funciona
+
+```
+┌──────────────────────────── HelperTTP (Electron) ────────────────────────────┐
+│  React (src/)                          Processo principal (electron/main.ts) │
+│  ├─ Request ── IPC http-request ─────▶ fetch do Node ──────▶ API de destino  │
+│  ├─ Mock  ┐                                                                  │
+│  ├─ Watch ├─ IPC start/stop ────────▶ mitmdump --mode local:<apps>          │
+│  └─ Block ┘                             -s resources/mitm/{Proxy,Watch,Block}.py
+│                                          ▲ eventos @@MOCKXY@@{json} no stdout │
+└──────────────────────────────────────────┴───────────────────────────────────┘
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+- Mock, Watch e Block usam o **mitmproxy** no modo `local` (captura por aplicativo, via WinDivert). Por isso o app pede **administrador**.
+- Só um desses três roda por vez. O menu lateral mostra qual está ativo.
+- O instalador já traz o `mitmdump.exe`, então o PC de destino **não precisa de Python nem de mitmproxy**.
+
+---
+
+## Requisitos
+
+| Para | Precisa |
+|---|---|
+| Usar o app instalado | Windows 10/11 x64 e permissão de administrador |
+| Desenvolver | [Node.js](https://nodejs.org) 18+ (recomendado 20 ou 22) e npm |
+| Rodar Mock/Watch/Block em desenvolvimento | `mitmdump.exe` em `resources/mitm/bin` (`npm run mitm:fetch`) **ou** mitmproxy instalado no PATH |
+
+---
+
+## Desenvolvimento
+
+```bash
+npm install
+npm run mitm:fetch   # baixa o mitmdump para resources/mitm/bin (uma vez só)
+npm run dev          # abre o app com hot reload
+```
+
+> Para Mock, Watch e Block funcionarem, abra o terminal **como administrador** antes do `npm run dev`.
+
+### Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Sobe o Vite + Electron em modo desenvolvimento |
+| `npm run build` | Baixa o mitmdump (se faltar), compila e gera o instalador |
+| `npm run mitm:fetch` | Baixa o mitmproxy standalone (veja as opções abaixo) |
+| `npm run lint` | ESLint |
+
+### Opções do `mitm:fetch`
+
+```bash
+npm run mitm:fetch                                   # versão padrão (pula se já existir)
+npm run mitm:fetch -- --force                        # baixa de novo
+npm run mitm:fetch -- --version 12.3.1               # outra versão
+npm run mitm:fetch -- --from "C:\Program Files\mitmproxy\bin"   # copia de uma instalação local (inicia mais rápido)
+npm run mitm:fetch -- --zip "C:\Downloads\mitmproxy-12.3.1-windows-x86_64.zip"  # usa um zip já baixado
+```
+
+Se o download automático falhar, baixe `mitmproxy-<versão>-windows-x86_64.zip` em <https://mitmproxy.org/downloads/> e use a opção `--zip`.
+
+---
+
+## Gerar o instalador
+
+```bash
+npm run build
+```
+
+Resultado em `release/<versão>/`:
+
+| Arquivo | Uso |
+|---|---|
+| `HelperTTP-Windows-<versão>-Setup.exe` | Instalador. É o único arquivo que precisa ir para outros PCs |
+| `win-unpacked/` | App já montado. Funciona copiando a pasta **inteira** e abrindo `HelperTTP.exe` |
+
+Para gerar só o instalador a partir do `win-unpacked` (sem recompilar):
+
+```bash
+npx electron-builder --win nsis --prepackaged release/0.0.0/win-unpacked
+```
+
+A versão vem do campo `version` do `package.json`.
+
+---
+
+## Primeiro uso em um PC novo
+
+1. Instale com o `Setup.exe`. Se o Windows mostrar o aviso do SmartScreen, clique em **Mais informações → Executar assim mesmo** (o instalador não é assinado).
+2. Abra o HelperTTP e aceite o pedido de administrador.
+3. Na primeira vez que Mock, Watch ou Block rodar, o app oferece instalar o **certificado do mitmproxy**. Clique em **Instalar** e depois em **Sim** na confirmação do Windows. Sem ele, os apps mostram erro de certificado em sites HTTPS.
+
+> **Firefox** usa o próprio repositório de certificados. Para capturar HTTPS nele, importe `%USERPROFILE%\.mitmproxy\mitmproxy-ca-cert.cer` em *Configurações → Certificados*.
+
+---
+
+## Formatos de arquivo
+
+| Origem | Formato | Importa | Exporta |
+|---|---|:-:|:-:|
+| Request | HelperTTP (`.helperttp.json`) | ✓ | ✓ |
+| Request | Postman Collection v2.1 (`.postman_collection.json`) | ✓ | ✓ |
+| Mock | Abas de regras (JSON) | ✓ | ✓ |
+
+Arquivos exportados antes da troca de nome (Mockxy) continuam sendo importados.
+
+---
+
+## Temas
+
+O tema é definido no atributo `data-theme` do `index.html`:
+
+```html
+<html lang="en" data-theme="default">
+```
+
+Disponíveis: `default`, `default-dark`, `dark-neutral`, `dark-aqua`, `dark-green`, `dark-orange`, `dark-red`. As cores ficam em `src/themes.css`.
+
+---
+
+## Estrutura
+
+```
+├─ electron/
+│  ├─ main.ts            processo principal: janela, IPC, mitmdump, cliente HTTP, certificado
+│  └─ preload.ts         window.api exposto ao React
+├─ src/
+│  ├─ App.jsx            menu lateral e troca de telas
+│  ├─ Controls/          componentes compartilhados (CopyField)
+│  ├─ Helpers/           swal, uid, status do proxy
+│  └─ UserControls/
+│     ├─ Request/        cliente REST (coleções, editor, resposta, import/export)
+│     ├─ Mock/           regras de mock
+│     ├─ Watch/          monitor de tráfego
+│     └─ Block/          firewall por aplicativo
+├─ resources/mitm/
+│  ├─ Proxy.py           addon do Mock
+│  ├─ Watch.py           addon do Watch
+│  ├─ Block.py           addon do Block
+│  └─ bin/               mitmdump.exe (baixado pelo mitm:fetch, fora do git)
+├─ scripts/
+│  └─ fetch-mitmproxy.mjs
+├─ build/icon.ico        ícone do app e do instalador
+├─ public/               logo e ícone da janela
+└─ electron-builder.json5
+```
+
+**Dados do usuário** (coleções, abas e regras): `%APPDATA%\HelperTTP`.
+
+---
+
+## Solução de problemas
+
+| Problema | Solução |
+|---|---|
+| `mitmdump não encontrado` | Rode `npm run mitm:fetch` ou instale o mitmproxy e coloque-o no PATH |
+| `npm run build` falha com `winCodeSign`, `symbolic link` ou `privilege` | Ative o **Modo de Desenvolvedor** do Windows (*Configurações → Sistema → Para desenvolvedores*) ou rode o terminal como administrador |
+| Mock/Watch não capturam nada | Confirme que o app está como administrador e que o nome do aplicativo está certo (ex.: `chrome`, `curl.exe`) |
+| Mock/Watch não capturam `localhost` | Limitação do modo local do mitmproxy no Windows. Teste com um endereço externo; para APIs locais use a aba **Request** |
+| Erro de certificado em HTTPS | Instale o certificado (veja *Primeiro uso*). No Firefox, importe manualmente |
+| O primeiro start do proxy demora | O `mitmdump.exe` standalone descompacta na primeira execução. Para iniciar mais rápido, use `mitm:fetch -- --from` com uma instalação local do mitmproxy |
+
+---
+
+## Tecnologias
+
+Electron 30 · React 18 · Vite 5 · TypeScript · SweetAlert2 · mitmproxy · electron-builder
+
+## Licenças de terceiros
+
+O HelperTTP distribui o **mitmproxy** ([licença MIT](https://github.com/mitmproxy/mitmproxy/blob/main/LICENSE)) junto com o instalador. Ao redistribuir o app, mantenha o aviso de copyright do mitmproxy. Postman é marca registrada da Postman, Inc.; o HelperTTP é um projeto independente, apenas compatível com o formato de coleção.
