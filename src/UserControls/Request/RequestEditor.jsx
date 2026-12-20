@@ -7,29 +7,33 @@ import {
   BODY_MODES,
   METHODS,
   RAW_TYPES,
+  jsonProblem,
   paramsFromUrl,
+  reformatJson,
   unresolvedVars,
   urlFromParams,
 } from './requestModel'
+import { useT } from '../../i18n'
 
 const count = (rows) => rows?.filter((r) => r.enabled && r.key).length ?? 0
 
 function AuthPanel({ auth, onChange }) {
+  const t = useT()
   const set = (patch) => onChange({ ...auth, ...patch })
   return (
     <div className="rq-auth">
       <label className="rq-label">
-        Tipo
+        {t('auth.type')}
         <select className="field" value={auth.type} onChange={(e) => set({ type: e.target.value })}>
-          {AUTH_TYPES.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
+          {AUTH_TYPES.map((id) => (
+            <option key={id} value={id}>
+              {t(`auth.${id}`)}
             </option>
           ))}
         </select>
       </label>
 
-      {auth.type === 'none' && <p className="empty">Esta requisição não usa autenticação.</p>}
+      {auth.type === 'none' && <p className="empty">{t('auth.noneText')}</p>}
 
       {auth.type === 'bearer' && (
         <label className="rq-label">
@@ -47,11 +51,11 @@ function AuthPanel({ auth, onChange }) {
       {auth.type === 'basic' && (
         <>
           <label className="rq-label">
-            Usuário
+            {t('auth.user')}
             <input className="field mono" value={auth.username} onChange={(e) => set({ username: e.target.value })} spellCheck="false" />
           </label>
           <label className="rq-label">
-            Senha
+            {t('auth.password')}
             <input className="field mono" type="password" value={auth.password} onChange={(e) => set({ password: e.target.value })} />
           </label>
         </>
@@ -60,18 +64,18 @@ function AuthPanel({ auth, onChange }) {
       {auth.type === 'apikey' && (
         <>
           <label className="rq-label">
-            Chave
+            {t('auth.key')}
             <input className="field mono" value={auth.key} onChange={(e) => set({ key: e.target.value })} placeholder="x-api-key" spellCheck="false" />
           </label>
           <label className="rq-label">
-            Valor
+            {t('auth.value')}
             <input className="field mono" value={auth.value} onChange={(e) => set({ value: e.target.value })} placeholder="{{apiKey}}" spellCheck="false" />
           </label>
           <label className="rq-label">
-            Enviar em
+            {t('auth.sendIn')}
             <select className="field" value={auth.in} onChange={(e) => set({ in: e.target.value })}>
-              <option value="header">Header</option>
-              <option value="query">Query params</option>
+              <option value="header">{t('auth.inHeader')}</option>
+              <option value="query">{t('auth.inQuery')}</option>
             </select>
           </label>
         </>
@@ -79,8 +83,7 @@ function AuthPanel({ auth, onChange }) {
 
       {auth.type !== 'none' && (
         <p className="empty small">
-          Dica: use variáveis da coleção, como <code className="mono">{'{{token}}'}</code>. Um header Authorization definido
-          na aba Headers tem prioridade.
+          {t('auth.tip1')} <code className="mono">{'{{token}}'}</code>. {t('auth.tip2')}
         </p>
       )}
     </div>
@@ -88,26 +91,16 @@ function AuthPanel({ auth, onChange }) {
 }
 
 function BodyPanel({ body, method, onChange }) {
+  const t = useT()
   const set = (patch) => onChange({ ...body, ...patch })
-  const noBody = ['GET', 'HEAD'].includes(method) && body.mode !== 'none'
 
-  const beautify = () => {
-    try {
-      set({ raw: JSON.stringify(JSON.parse(body.raw), null, 2) })
-    } catch {
-      /* JSON inválido: deixa como está */
-    }
+  // Pretty (indentado) ou Minify (uma linha), mantendo as {{variaveis}}
+  const reformat = (indent) => {
+    const out = reformatJson(body.raw, indent)
+    if (out != null) set({ raw: out })
   }
 
-  let jsonError = null
-  if (body.mode === 'raw' && body.rawType === 'json' && body.raw.trim()) {
-    try {
-      // variáveis {{x}} fora de aspas quebram o JSON.parse: troca por 0 só para validar
-      JSON.parse(body.raw.replace(/\{\{[^}]*\}\}/g, '0'))
-    } catch (e) {
-      jsonError = e.message
-    }
-  }
+  const jsonError = body.mode === 'raw' && body.rawType === 'json' && body.raw.trim() ? jsonProblem(body.raw) : null
 
   return (
     <div className="rq-body">
@@ -120,55 +113,60 @@ function BodyPanel({ body, method, onChange }) {
         ))}
         {body.mode === 'raw' && (
           <>
-            <select className="field compact" value={body.rawType} onChange={(e) => set({ rawType: e.target.value })} aria-label="Tipo do conteúdo">
-              {RAW_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
+            <select className="field compact" value={body.rawType} onChange={(e) => set({ rawType: e.target.value })} aria-label={t('body.contentType')}>
+              {RAW_TYPES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
                 </option>
               ))}
             </select>
             {body.rawType === 'json' && (
-              <button className="ghost text" onClick={beautify} disabled={!!jsonError}>
-                Formatar
-              </button>
+              <div className="seg">
+                <button type="button" onClick={() => reformat(2)} disabled={!!jsonError || !body.raw.trim()} title={t('body.prettyTitle')}>
+                  {t('body.pretty')}
+                </button>
+                <button type="button" onClick={() => reformat(0)} disabled={!!jsonError || !body.raw.trim()} title={t('body.minifyTitle')}>
+                  {t('body.minify')}
+                </button>
+              </div>
             )}
           </>
         )}
       </div>
 
-      {noBody && <p className="warn small">Requisições {method} são enviadas sem corpo.</p>}
+      {method === 'HEAD' && body.mode !== 'none' && <p className="warn small">{t('body.headNoBody')}</p>}
 
-      {body.mode === 'none' && <p className="empty">Esta requisição não tem corpo.</p>}
+      {body.mode === 'none' && <p className="empty">{t('body.none')}</p>}
       {body.mode === 'raw' && (
         <>
           <CopyField text={body.raw}>
-          <textarea
-            className="field mono rq-raw"
-            value={body.raw}
-            onChange={(e) => set({ raw: e.target.value })}
-            onKeyDown={(e) => {
-              // Tab insere 2 espaços em vez de trocar o foco
-              if (e.key !== 'Tab' || e.shiftKey) return
-              e.preventDefault()
-              const el = e.currentTarget
-              const { selectionStart: a, selectionEnd: b } = el
-              const raw = body.raw.slice(0, a) + '  ' + body.raw.slice(b)
-              set({ raw })
-              requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2))
-            }}
-            placeholder={body.rawType === 'json' ? '{\n  "chave": "valor"\n}' : ''}
-            spellCheck="false"
-            aria-label="Corpo"
-          />
+            <textarea
+              className="field mono rq-raw"
+              value={body.raw}
+              onChange={(e) => set({ raw: e.target.value })}
+              onKeyDown={(e) => {
+                // Tab insere 2 espaços em vez de trocar o foco
+                if (e.key !== 'Tab' || e.shiftKey) return
+                e.preventDefault()
+                const el = e.currentTarget
+                const { selectionStart: a, selectionEnd: b } = el
+                const raw = body.raw.slice(0, a) + '  ' + body.raw.slice(b)
+                set({ raw })
+                requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2))
+              }}
+              placeholder={body.rawType === 'json' ? t('body.jsonPh') : ''}
+              spellCheck="false"
+              aria-label={t('body.aria')}
+            />
           </CopyField>
-          {jsonError && <p className="bad small">JSON inválido: {jsonError}</p>}
+          {jsonError && <p className="bad small">{t('body.invalidJson', { msg: jsonError })}</p>}
         </>
       )}
       {body.mode === 'urlencoded' && (
-        <KeyValueTable rows={body.urlencoded} onChange={(urlencoded) => set({ urlencoded })} ariaLabel="Campos do formulário" />
+        <KeyValueTable rows={body.urlencoded} onChange={(urlencoded) => set({ urlencoded })} ariaLabel={t('body.formAria')} />
       )}
       {body.mode === 'formdata' && (
-        <KeyValueTable rows={body.formdata} onChange={(formdata) => set({ formdata })} ariaLabel="Campos multipart" />
+        <KeyValueTable rows={body.formdata} onChange={(formdata) => set({ formdata })} ariaLabel={t('body.multipartAria')} />
       )}
     </div>
   )
@@ -188,6 +186,7 @@ export default function RequestEditor({
   onCancel,
   onSave,
 }) {
+  const t = useT()
   const [tab, setTab] = useState('params')
   const loading = !!response?.loading
 
@@ -220,13 +219,13 @@ export default function RequestEditor({
           ))
         ) : (
           <label className="crumb unsaved">
-            Não salva · variáveis de
+            {t('editor.unsaved')}
             <select
               className="field compact"
               value={collectionId ?? ''}
               onChange={(e) => onCollectionChange(e.target.value || null)}
             >
-              <option value="">(nenhuma)</option>
+              <option value="">{t('editor.none')}</option>
               {collections.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -239,8 +238,8 @@ export default function RequestEditor({
           className="field rq-name"
           value={draft.name}
           onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Nome da requisição"
-          aria-label="Nome da requisição"
+          placeholder={t('editor.namePh')}
+          aria-label={t('editor.namePh')}
           spellCheck="false"
         />
       </div>
@@ -256,7 +255,7 @@ export default function RequestEditor({
           className={`field rq-method m-${draft.method.toLowerCase()}`}
           value={draft.method}
           onChange={(e) => onChange({ method: e.target.value })}
-          aria-label="Método"
+          aria-label={t('editor.method')}
         >
           {METHODS.map((m) => (
             <option key={m} value={m}>
@@ -268,37 +267,37 @@ export default function RequestEditor({
           className="field mono grow"
           value={draft.url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://api.exemplo.com/recurso ou {{baseUrl}}/recurso"
+          placeholder={t('editor.urlPh')}
           aria-label="URL"
           spellCheck="false"
         />
         {loading ? (
           <button type="submit" className="btn danger">
-            Cancelar
+            {t('editor.cancel')}
           </button>
         ) : (
-          <button type="submit" className="btn primary" title="Enviar (Ctrl+Enter)">
-            Enviar
+          <button type="submit" className="btn primary" title={t('editor.sendTitle')}>
+            {t('editor.send')}
           </button>
         )}
-        <button type="button" className="btn" onClick={onSave} title="Salvar (Ctrl+S)" disabled={!dirty && path.length > 0}>
-          Salvar
+        <button type="button" className="btn" onClick={onSave} title={t('editor.saveTitle')} disabled={!dirty && path.length > 0}>
+          {t('editor.save')}
         </button>
       </form>
 
       {missing.length > 0 && (
         <p className="warn small rq-missing">
-          Variável não definida na coleção: {missing.map((m) => `{{${m}}}`).join(', ')}
+          {t('editor.missingVars', { list: missing.map((m) => `{{${m}}}`).join(', ') })}
         </p>
       )}
 
       <div className="rq-split">
         <section className="card rq-config">
           <div className="subtabs" role="tablist">
-            {tabs.map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
-                {t.label}
-                {t.n ? <span className="n">{t.n}</span> : null}
+            {tabs.map((x) => (
+              <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>
+                {x.label}
+                {x.n ? <span className="n">{x.n}</span> : null}
               </button>
             ))}
           </div>
@@ -316,7 +315,7 @@ export default function RequestEditor({
                 <div className="headers-title">Headers</div>
                 <KeyValueTable rows={draft.headers} onChange={(headers) => onChange({ headers })} ariaLabel="Headers" />
                 <p className="empty small">
-                  Content-Type é adicionado automaticamente pelo tipo do Body quando não for informado aqui.
+                  {t('editor.contentTypeAuto')}
                 </p>
               </>
             )}

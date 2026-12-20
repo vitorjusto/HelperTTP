@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n'
 
 const CopyIcon = () => (
   <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
@@ -16,7 +17,9 @@ const CheckIcon = () => (
 // Envolve um campo de várias linhas (pre ou textarea) e mostra um botão de
 // copiar no canto superior direito ao passar o mouse, como nos blocos de código do Notion.
 // `text` pode ser a string ou uma função que devolve a string (lida na hora do clique).
-export default function CopyField({ text, children, className = '', label = 'Copiar' }) {
+export default function CopyField({ text, children, className = '', label }) {
+  const t = useT()
+  label ??= t('copy.copy')
   const [state, setState] = useState('idle') // idle | done | fail
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -36,7 +39,7 @@ export default function CopyField({ text, children, className = '', label = 'Cop
   }
 
   const empty = !(typeof text === 'function' ? true : text)
-  const tip = state === 'done' ? 'Copiado' : state === 'fail' ? 'Não foi possível copiar' : label
+  const tip = state === 'done' ? t('copy.done') : state === 'fail' ? t('copy.fail') : label
 
   return (
     <div className={`copyfield ${className}`}>

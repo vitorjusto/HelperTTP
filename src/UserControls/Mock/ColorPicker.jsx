@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLORS } from './mockModel'
+import { useT } from '../../i18n'
 
 // Botão de cor da regra: abre uma paleta fixa (sem color picker). Só estética.
 export default function ColorPicker({ value, onChange }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const box = useRef(null)
 
@@ -31,16 +33,16 @@ export default function ColorPicker({ value, onChange }) {
       <button
         className="ghost swatch-btn"
         onClick={() => setOpen((o) => !o)}
-        aria-label="Cor da regra"
+        aria-label={t('color.label')}
         aria-expanded={open}
-        title="Cor da regra"
+        title={t('color.label')}
       >
         <span className="swatch" style={current ? { background: current.hex } : undefined} />
       </button>
 
       {open && (
         <div className="palette" role="menu">
-          <button className="swatch none" onClick={() => pick(null)} title="Sem cor" aria-label="Sem cor" role="menuitem">
+          <button className="swatch none" onClick={() => pick(null)} title={t('color.none')} aria-label={t('color.none')} role="menuitem">
             ×
           </button>
           {COLORS.map((c) => (
@@ -49,8 +51,8 @@ export default function ColorPicker({ value, onChange }) {
               className={`swatch ${c.id === value ? 'on' : ''}`}
               style={{ background: c.hex }}
               onClick={() => pick(c.id)}
-              title={c.label}
-              aria-label={c.label}
+              title={t(`color.${c.id}`)}
+              aria-label={t(`color.${c.id}`)}
               role="menuitem"
             />
           ))}

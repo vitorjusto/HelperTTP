@@ -1,8 +1,10 @@
 import { newHeaderRow, regexProblem, withTrailingBlank } from './mockModel'
+import { useT } from '../../i18n'
 
 // Editor de headers no estilo do Postman: uma linha por header (ativo + chave + valor).
 // Digitar na última linha (vazia) cria automaticamente a próxima.
 export default function MockHeaders({ rows, onChange, regex }) {
+  const t = useT()
   const update = (id, patch) =>
     onChange(withTrailingBlank(rows.map((r) => (r.id === id ? { ...r, ...patch } : r))))
 
@@ -26,29 +28,29 @@ export default function MockHeaders({ rows, onChange, regex }) {
               checked={r.enabled}
               disabled={isNew}
               onChange={(e) => update(r.id, { enabled: e.target.checked })}
-              aria-label="Usar este header"
+              aria-label={t('hdr.use')}
             />
             <input
               className={cls(r.key)}
               value={r.key}
               onChange={(e) => update(r.id, { key: e.target.value })}
-              placeholder={regex ? 'Chave (regex)' : 'Chave'}
-              aria-label="Chave do header"
+              placeholder={regex ? t('hdr.keyRegex') : t('hdr.key')}
+              aria-label={t('hdr.keyAria')}
               spellCheck="false"
             />
             <input
               className={cls(r.value)}
               value={r.value}
               onChange={(e) => update(r.id, { value: e.target.value })}
-              placeholder={regex ? 'Valor (regex)' : 'Valor'}
-              aria-label="Valor do header"
+              placeholder={regex ? t('hdr.valueRegex') : t('hdr.value')}
+              aria-label={t('hdr.valueAria')}
               spellCheck="false"
             />
             <button
               className="ghost"
               onClick={() => remove(r.id)}
               disabled={isNew}
-              aria-label="Remover header"
+              aria-label={t('hdr.remove')}
               style={isNew ? { visibility: 'hidden' } : undefined}
             >
               ×

@@ -1,5 +1,9 @@
-// Cabeçalho da aba: nome da aba, aplicativo alvo e liga/desliga.
+import { useT } from '../../i18n'
+
+// Cabeçalho da aba: nome da aba e liga/desliga.
+// (O aplicativo-alvo fica no rodapé e vale para todas as abas.)
 export default function MockHeaderRules({ tab, onChange }) {
+  const t = useT()
   return (
     <section className="card app-bar">
       <div className="fields">
@@ -7,21 +11,12 @@ export default function MockHeaderRules({ tab, onChange }) {
           className="field name"
           value={tab.name}
           onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Nome da aba"
-          aria-label="Nome da aba"
-        />
-        <input
-          className="field app mono"
-          value={tab.app}
-          onChange={(e) => onChange({ app: e.target.value })}
-          placeholder="Aplicativo (vazio = todos)"
-          aria-label="Aplicativo alvo do proxy"
-          title="Nome do processo, ex.: Postman ou chrome. Separe vários por vírgula. Vazio = todos os aplicativos."
-          spellCheck="false"
+          placeholder={t('mock.tabName')}
+          aria-label={t('mock.tabName')}
         />
       </div>
       <label className="switch">
-        <span>Ativa</span>
+        <span>{t('mock.active')}</span>
         <input
           type="checkbox"
           checked={tab.active}

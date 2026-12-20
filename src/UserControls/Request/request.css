@@ -3,8 +3,9 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: var(--tree-w, 290px) minmax(0, 1fr);
   gap: 12px;
+  position: relative;
 }
 .rq > * { min-height: 0; min-width: 0; }
 .small { font-size: 12.5px; }
@@ -100,7 +101,8 @@
 
 /* ---------- abas abertas ---------- */
 .rq-main { display: flex; flex-direction: column; gap: 10px; }
-.rq-tabs { flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; padding-bottom: 2px; }
+/* .tabs.rq-tabs: mais específico que o .tabs do styles.css (que quebra linha) */
+.tabs.rq-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; padding-bottom: 4px; scrollbar-width: thin; }
 .rq-tabs .tab { flex-shrink: 0; position: relative; }
 .rq-tabs .tab > button:first-child { display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 8px 10px 8px 12px; }
 .rq-tabs .tab > button:first-child .mbadge { width: auto; }
@@ -220,6 +222,7 @@ textarea.field.rq-raw { min-height: 160px; tab-size: 2; line-height: 1.5; }
 
 @media (max-width: 900px) {
   .rq { grid-template-columns: 1fr; grid-template-rows: minmax(160px, 34vh) 1fr; }
+  .rq-resizer { display: none; }
 }
 
 /* campos com botão de copiar */
@@ -227,3 +230,21 @@ textarea.field.rq-raw { min-height: 160px; tab-size: 2; line-height: 1.5; }
 .rq-res-body > .copyfield.grow-field > .body { flex: 1; }
 .rq-error-wrap { max-width: 100%; text-align: left; }
 .rq-res-headers { padding: 10px 44px 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+
+/* alça para redimensionar a lateral de coleções (fica no vão entre as colunas) */
+.rq-resizer {
+  position: absolute; top: 0; bottom: 0;
+  left: var(--tree-w, 290px);
+  width: 12px;
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+}
+.rq-resizer::after {
+  content: ''; position: absolute; top: 12px; bottom: 12px; left: 5px; width: 2px;
+  border-radius: 2px; background: transparent; transition: background .15s;
+}
+.rq-resizer:hover::after, .rq-resizer.dragging::after { background: var(--accent); }
+.rq.resizing { cursor: col-resize; user-select: none; }
+.rq-main { min-width: 0; }
+.rq-tabs .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

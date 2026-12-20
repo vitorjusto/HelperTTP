@@ -1,15 +1,20 @@
 import { newKv, withBlank } from './requestModel'
+import { useT } from '../../i18n'
 
 // Tabela chave/valor no estilo do Postman (params, headers, form, variáveis).
 // Digitar na última linha (vazia) cria automaticamente a próxima.
 export default function KeyValueTable({
   rows,
   onChange,
-  keyLabel = 'Chave',
-  valueLabel = 'Valor',
-  ariaLabel = 'Tabela',
+  keyLabel,
+  valueLabel,
+  ariaLabel,
   valueType = 'text',
 }) {
+  const t = useT()
+  keyLabel ??= t('kv.key')
+  valueLabel ??= t('kv.value')
+  ariaLabel ??= t('kv.table')
   const update = (id, patch) => onChange(withBlank(rows.map((r) => (r.id === id ? { ...r, ...patch } : r))))
 
   const remove = (id) => {
@@ -36,7 +41,7 @@ export default function KeyValueTable({
               checked={r.enabled}
               disabled={isNew}
               onChange={(e) => update(r.id, { enabled: e.target.checked })}
-              aria-label="Ativo"
+              aria-label={t('kv.enabled')}
             />
             <input
               className="field mono"
@@ -59,7 +64,7 @@ export default function KeyValueTable({
               className="ghost"
               onClick={() => remove(r.id)}
               disabled={isNew}
-              aria-label="Remover linha"
+              aria-label={t('kv.removeRow')}
               style={isNew ? { visibility: 'hidden' } : undefined}
             >
               ×

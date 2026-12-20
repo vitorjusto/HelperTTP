@@ -1,4 +1,5 @@
-:root[data-theme="default"]
+:root[data-theme="default"],
+[data-theme-preview="default"]
 {
   --bg: hsl(230, 10%, 10%);
   --panel: hsl(230, 12%, 13%);
@@ -20,7 +21,8 @@
   --accent-hover: hsl(230, 100%, 89%);
 }
 
-:root[data-theme="dark-neutral"]
+:root[data-theme="dark-purple"],
+[data-theme-preview="dark-purple"]
 {
   --bg: hsl(270, 10%, 10%);
   --panel: hsl(270, 12%, 13%);
@@ -42,7 +44,8 @@
   --accent-hover: hsl(270, 100%, 89%);
 }
 
-:root[data-theme="dark-neutral"]
+:root[data-theme="dark-neutral"],
+[data-theme-preview="dark-neutral"]
 {
   --bg: hsl(170, 0%, 10%);
   --panel: hsl(170, 0%, 13%);
@@ -64,7 +67,8 @@
   --accent-hover: hsl(170, 0%, 89%);
 }
 
-:root[data-theme="dark-aqua"]
+:root[data-theme="dark-aqua"],
+[data-theme-preview="dark-aqua"]
 {
   --bg: hsl(170, 10%, 10%);
   --panel: hsl(170, 12%, 13%);
@@ -86,7 +90,8 @@
   --accent-hover: hsl(170, 100%, 89%);
 }
 
-:root[data-theme="dark-green"]
+:root[data-theme="dark-green"],
+[data-theme-preview="dark-green"]
 {
   --bg: hsl(100, 10%, 10%);
   --panel: hsl(100, 12%, 13%);
@@ -108,7 +113,8 @@
   --accent-hover: hsl(100, 100%, 89%);
 }
 
-:root[data-theme="dark-orange"]
+:root[data-theme="dark-orange"],
+[data-theme-preview="dark-orange"]
 {
   --bg: hsl(30, 10%, 10%);
   --panel: hsl(30, 12%, 13%);
@@ -130,7 +136,8 @@
   --accent-hover: hsl(30, 100%, 89%);
 }
 
-:root[data-theme="dark-red"]
+:root[data-theme="dark-red"],
+[data-theme-preview="dark-red"]
 {
   --bg: hsl(0, 10%, 10%);
   --panel: hsl(0, 12%, 13%);
@@ -152,7 +159,8 @@
   --accent-hover: hsl(0, 100%, 89%);
 }
 
-:root[data-theme="default-dark"]
+:root[data-theme="default-dark"],
+[data-theme-preview="default-dark"]
 {
   --bg: #16171b;
   --panel: #1d1f25;

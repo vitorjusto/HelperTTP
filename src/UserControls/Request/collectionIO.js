@@ -1,5 +1,6 @@
 // Exportar / importar coleções (formato do HelperTTP ou Postman v2.1).
 import { dialog, toast } from '../../Helpers/swal'
+import { t } from '../../i18n'
 import { fromPostman, isPostman, serializeCollection, toPostman } from './requestModel'
 
 const fail = (title, text) => dialog.fire({ icon: 'error', title, text })
@@ -12,15 +13,15 @@ export async function exportCollections(list) {
   const single = list.length === 1
 
   const choice = await dialog.fire({
-    title: single ? `Exportar "${list[0].name}"` : `Exportar ${list.length} coleções`,
+    title: single ? t('io.exportOne', { name: list[0].name }) : t('io.exportMany', { n: list.length }),
     text: single
-      ? 'Em qual formato?'
-      : 'Em qual formato? No formato Postman é gerado um arquivo por coleção.',
+      ? t('io.whichFormat')
+      : t('io.whichFormatMany'),
     showDenyButton: true,
     showCancelButton: true,
     confirmButtonText: 'HelperTTP',
     denyButtonText: 'Postman v2.1',
-    cancelButtonText: 'Cancelar',
+    cancelButtonText: t('common.cancel'),
   })
   if (choice.isDismissed) return
 
@@ -37,10 +38,10 @@ export async function exportCollections(list) {
   for (const f of files) {
     const res = await window.api.exportFile(f.name, JSON.stringify(f.data, null, 2))
     if (res.canceled) continue
-    if (!res.ok) return fail('Falha ao exportar', res.error)
+    if (!res.ok) return fail(t('io.exportFailed'), res.error)
     saved++
   }
-  if (saved) toast.fire({ icon: 'success', title: saved === 1 ? 'Exportado' : `${saved} arquivos exportados` })
+  if (saved) toast.fire({ icon: 'success', title: saved === 1 ? t('io.exported') : t('io.exportedMany', { n: saved }) })
 }
 
 // devolve a lista de coleções (ainda sem normalizar) ou null
@@ -48,7 +49,7 @@ export async function importCollections() {
   const res = await window.api.importFile()
   if (res.canceled) return null
   if (!res.ok) {
-    await fail('Falha ao importar', res.error)
+    await fail(t('io.importFailed'), res.error)
     return null
   }
 
@@ -56,7 +57,7 @@ export async function importCollections() {
   try {
     data = JSON.parse(res.data)
   } catch {
-    await fail('Arquivo inválido', 'O arquivo não é um JSON válido.')
+    await fail(t('io.invalidFile'), t('io.notJson'))
     return null
   }
 
@@ -66,10 +67,10 @@ export async function importCollections() {
   else if (data?.name && Array.isArray(data?.items)) list = [data] // uma coleção solta
 
   if (!list?.length) {
-    await fail('Formato não reconhecido', 'Use um arquivo exportado pelo HelperTTP (ou Mockxy) ou uma coleção do Postman (v2.1).')
+    await fail(t('io.unknownFormat'), t('io.unknownFormatText'))
     return null
   }
 
-  toast.fire({ icon: 'success', title: `${list.length} coleção(ões) importada(s)` })
+  toast.fire({ icon: 'success', title: t('io.imported', { n: list.length }) })
   return list
 }

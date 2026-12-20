@@ -10,6 +10,7 @@ import {
   newRequest,
   normalizeCollection,
 } from './requestModel'
+import { t } from '../../i18n'
 
 const KEY_COLLECTIONS = 'mockxy.request.collections'
 const KEY_TABS = 'mockxy.request.tabs'
@@ -32,13 +33,13 @@ const save = (key, value) => {
 }
 
 function exampleCollection() {
-  const c = newCollection('Exemplo')
-  const r1 = { ...newRequest('Listar posts'), url: '{{baseUrl}}/posts' }
+  const c = newCollection(t('sample.collection'))
+  const r1 = { ...newRequest(t('sample.list')), url: '{{baseUrl}}/posts' }
   const r2 = {
-    ...newRequest('Criar post'),
+    ...newRequest(t('sample.create')),
     method: 'POST',
     url: '{{baseUrl}}/posts',
-    body: { ...newRequest().body, mode: 'raw', rawType: 'json', raw: '{\n  "title": "Olá",\n  "body": "HelperTTP",\n  "userId": 1\n}' },
+    body: { ...newRequest().body, mode: 'raw', rawType: 'json', raw: `{\n  "title": "${t('sample.title')}",\n  "body": "HelperTTP",\n  "userId": 1\n}` },
   }
   const folder = { ...newFolder('Posts'), items: [r1, r2] }
   return { ...c, items: [folder] }
@@ -133,7 +134,7 @@ export function useRequestState() {
   const duplicateNode = (id) => {
     const hit = findNode(collections, id)
     if (!hit) return
-    const copy = { ...cloneWithNewIds(hit.node), name: `${hit.node.name} (cópia)` }
+    const copy = { ...cloneWithNewIds(hit.node), name: `${hit.node.name} ${t('request.copySuffix')}` }
     if (hit.node.type === 'collection') {
       setCollections((all) => {
         const i = all.findIndex((c) => c.id === id)
@@ -212,7 +213,7 @@ export function useRequestState() {
       kind: 'request',
       refId: null,
       collectionId: collections[0]?.id ?? null,
-      draft: newRequest('Sem título'),
+      draft: newRequest(''), // sem nome: a aba mostra "Untitled"/"Sem título"
       dirty: false,
     }
     setTabs((all) => [...all, t])
@@ -268,9 +269,9 @@ export function useRequestState() {
   )
 
   const tabTitle = useMemo(
-    () => (t) => {
-      if (t.kind === 'collection') return collections.find((c) => c.id === t.refId)?.name ?? 'Coleção'
-      return t.draft?.name || 'Sem título'
+    () => (tb) => {
+      if (tb.kind === 'collection') return collections.find((c) => c.id === tb.refId)?.name ?? t('request.collection')
+      return tb.draft?.name || t('request.untitled')
     },
     [collections],
   )

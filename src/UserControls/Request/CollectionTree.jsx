@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { countRequests } from './requestModel'
+import { useT } from '../../i18n'
 
 const Caret = ({ open }) => (
   <svg className={`caret ${open ? 'open' : ''}`} viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -67,6 +68,7 @@ function Menu({ items, onClose }) {
 }
 
 function RenameInput({ value, onDone }) {
+  const t = useT()
   const [text, setText] = useState(value)
   const ref = useRef(null)
   useEffect(() => {
@@ -87,7 +89,7 @@ function RenameInput({ value, onDone }) {
       }}
       onClick={(e) => e.stopPropagation()}
       spellCheck="false"
-      aria-label="Nome"
+      aria-label={t('common.name')}
     />
   )
 }
@@ -116,6 +118,7 @@ export default function CollectionTree({
   onMove,
   onMoveCollection,
 }) {
+  const t = useT()
   // `flip` guarda o que foi alternado: coleções começam abertas, pastas fechadas
   const [flip, setFlip] = useState(() => new Set())
   const isOpenNode = (n) => (n.type === 'collection' ? !flip.has(n.id) : flip.has(n.id))
@@ -155,32 +158,32 @@ export default function CollectionTree({
   const menuFor = (node, parentId) => {
     if (node.type === 'collection')
       return [
-        { label: 'Nova requisição', run: () => createIn(node.id, 'request') },
-        { label: 'Nova pasta', run: () => createIn(node.id, 'folder') },
+        { label: t('tree.newRequest'), run: () => createIn(node.id, 'request') },
+        { label: t('tree.newFolder'), run: () => createIn(node.id, 'folder') },
         '-',
-        { label: 'Configurar (nome e variáveis)', run: () => onSettings(node.id) },
-        { label: 'Renomear', run: () => setEditingId(node.id) },
-        { label: 'Duplicar', run: () => onDuplicate(node.id) },
-        { label: 'Exportar', run: () => onExport(node.id) },
+        { label: t('tree.configure'), run: () => onSettings(node.id) },
+        { label: t('tree.rename'), run: () => setEditingId(node.id) },
+        { label: t('tree.duplicate'), run: () => onDuplicate(node.id) },
+        { label: t('tree.export'), run: () => onExport(node.id) },
         '-',
-        { label: 'Excluir', danger: true, run: () => onDelete(node.id) },
+        { label: t('tree.delete'), danger: true, run: () => onDelete(node.id) },
       ]
     if (node.type === 'folder')
       return [
-        { label: 'Nova requisição', run: () => createIn(node.id, 'request') },
-        { label: 'Nova pasta', run: () => createIn(node.id, 'folder') },
+        { label: t('tree.newRequest'), run: () => createIn(node.id, 'request') },
+        { label: t('tree.newFolder'), run: () => createIn(node.id, 'folder') },
         '-',
-        { label: 'Renomear', run: () => setEditingId(node.id) },
-        { label: 'Duplicar', run: () => onDuplicate(node.id) },
+        { label: t('tree.rename'), run: () => setEditingId(node.id) },
+        { label: t('tree.duplicate'), run: () => onDuplicate(node.id) },
         '-',
-        { label: 'Excluir', danger: true, run: () => onDelete(node.id) },
+        { label: t('tree.delete'), danger: true, run: () => onDelete(node.id) },
       ]
     return [
-      { label: 'Abrir', run: () => onOpen(node.id) },
-      { label: 'Renomear', run: () => setEditingId(node.id) },
-      { label: 'Duplicar', run: () => onDuplicate(node.id) },
+      { label: t('tree.open'), run: () => onOpen(node.id) },
+      { label: t('tree.rename'), run: () => setEditingId(node.id) },
+      { label: t('tree.duplicate'), run: () => onDuplicate(node.id) },
       '-',
-      { label: 'Excluir', danger: true, run: () => onDelete(node.id) },
+      { label: t('tree.delete'), danger: true, run: () => onDelete(node.id) },
     ]
   }
 
@@ -267,7 +270,7 @@ export default function CollectionTree({
 
           <span className="tree-actions" onClick={(e) => e.stopPropagation()}>
             {node.type === 'collection' && (
-              <button className="ghost icon" title="Configurar coleção" aria-label="Configurar coleção" onClick={() => onSettings(node.id)}>
+              <button className="ghost icon" title={t('tree.collectionSettings')} aria-label={t('tree.collectionSettings')} onClick={() => onSettings(node.id)}>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                   <path d="M2 4h7M12 4h2M2 12h2M7 12h7M9 2.5v3M7 10.5v3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                 </svg>
@@ -275,8 +278,8 @@ export default function CollectionTree({
             )}
             <button
               className="ghost icon"
-              aria-label="Mais ações"
-              title="Mais ações"
+              aria-label={t('tree.moreActions')}
+              title={t('tree.moreActions')}
               onClick={() => setMenuId(menuId === node.id ? null : node.id)}
             >
               ⋯
@@ -290,9 +293,9 @@ export default function CollectionTree({
             {node.items.map((n) => renderNode(n, depth + 1, node.id))}
             {node.items.length === 0 && !q && (
               <li className="tree-empty" style={{ paddingLeft: 26 + depth * 14 }}>
-                Vazio.{' '}
+                {t('tree.folderEmpty')}{' '}
                 <button className="link" onClick={() => createIn(node.id, 'request')}>
-                  Adicionar requisição
+                  {t('tree.addRequest')}
                 </button>
               </li>
             )}
@@ -303,19 +306,19 @@ export default function CollectionTree({
   }
 
   return (
-    <aside className="card rq-tree" aria-label="Coleções">
+    <aside className="card rq-tree" aria-label={t('tree.title')}>
       <div className="rq-tree-head">
-        <h2>Coleções</h2>
+        <h2>{t('tree.title')}</h2>
         <div className="rq-tree-tools">
-          <button className="ghost icon" title="Nova coleção" aria-label="Nova coleção" onClick={newCollection}>
+          <button className="ghost icon" title={t('tree.newCollection')} aria-label={t('tree.newCollection')} onClick={newCollection}>
             +
           </button>
-          <button className="ghost icon" title="Importar" aria-label="Importar coleções" onClick={onImport}>
+          <button className="ghost icon" title={t('tree.import')} aria-label={t('tree.importAria')} onClick={onImport}>
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
               <path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 11v2.5h11V11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <button className="ghost icon" title="Exportar todas" aria-label="Exportar todas as coleções" onClick={onExportAll} disabled={!collections.length}>
+          <button className="ghost icon" title={t('tree.exportAll')} aria-label={t('tree.exportAllAria')} onClick={onExportAll} disabled={!collections.length}>
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
               <path d="M8 10V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -326,10 +329,10 @@ export default function CollectionTree({
       <input
         className="field filter"
         type="search"
-        placeholder="Filtrar"
+        placeholder={t('tree.filter')}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        aria-label="Filtrar requisições"
+        aria-label={t('tree.filterAria')}
       />
 
       <ul className="tree" role="tree">
@@ -338,12 +341,12 @@ export default function CollectionTree({
 
       {collections.length === 0 && (
         <div className="tree-blank">
-          <p className="empty">Nenhuma coleção ainda.</p>
+          <p className="empty">{t('tree.empty')}</p>
           <button className="btn" onClick={newCollection}>
-            Criar coleção
+            {t('tree.create')}
           </button>
           <button className="btn" onClick={onImport}>
-            Importar
+            {t('tree.import')}
           </button>
         </div>
       )}

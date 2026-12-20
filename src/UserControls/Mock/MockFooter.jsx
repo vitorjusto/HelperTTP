@@ -1,34 +1,41 @@
-export default function MockFooter({ running, blocked, busy, onRun, onStop, onReload, onExport, onImport }) {
+import { useT } from '../../i18n'
+
+export default function MockFooter({ apps, onAppsChange, running, blocked, busy, onRun, onStop, onReload, onExport, onImport }) {
+  const t = useT()
   return (
     <footer className="card actions">
+      <input
+        className="field app mono"
+        value={apps}
+        onChange={(e) => onAppsChange(e.target.value)}
+        placeholder={t('apps.placeholder')}
+        aria-label={t('mock.appsAria')}
+        title={running ? `${t('apps.hint')} ${t('mock.appsLockedHint')}` : t('apps.hint')}
+        spellCheck="false"
+      />
       {running ? (
         <button className="btn danger" onClick={onStop} disabled={busy}>
-          Parar
+          {t('proxy.stop')}
         </button>
       ) : (
         <button
           className="btn primary"
           onClick={onRun}
           disabled={busy || blocked}
-          title={blocked ? 'O proxy está em uso pela aba Watch' : undefined}
+          title={blocked ? t('proxy.inUse') : undefined}
         >
-          Executar
+          {t('proxy.run')}
         </button>
       )}
       {running && (
-        <button
-          className="btn"
-          onClick={onReload}
-          disabled={busy}
-          title="Aplica as alterações das abas sem parar o proxy"
-        >
-          Recarregar
+        <button className="btn" onClick={onReload} disabled={busy} title={t('mock.reloadTitle')}>
+          {t('mock.reload')}
         </button>
       )}
-      {running && <span className="live">Em execução</span>}
+      {running && <span className="live">{t('proxy.running')}</span>}
       <span className="spacer" />
-      <button className="btn" onClick={onExport}>Exportar</button>
-      <button className="btn" onClick={onImport}>Importar</button>
+      <button className="btn" onClick={onExport}>{t('common.export')}</button>
+      <button className="btn" onClick={onImport}>{t('common.import')}</button>
     </footer>
   )
 }

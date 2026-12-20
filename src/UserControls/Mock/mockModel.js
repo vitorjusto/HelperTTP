@@ -1,19 +1,21 @@
 // Modelo de dados da aba Mock: criação, conversão para as regras do proxy
 // e (de)serialização para exportar/importar. Sem React aqui.
 import { uid } from '../../Helpers/uid'
+import { t } from '../../i18n'
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 // Cores de fundo da regra (só visual). Guardamos o id; o hex serve para pintar.
 export const COLORS = [
-  { id: 'red', label: 'Vermelho', hex: '#f07178' },
-  { id: 'orange', label: 'Laranja', hex: '#f5a35c' },
-  { id: 'yellow', label: 'Amarelo', hex: '#e6c07b' },
-  { id: 'green', label: 'Verde', hex: '#93d3a6' },
-  { id: 'teal', label: 'Turquesa', hex: '#6fd0c8' },
-  { id: 'blue', label: 'Azul', hex: '#7aa7ff' },
-  { id: 'purple', label: 'Roxo', hex: '#b69cff' },
-  { id: 'pink', label: 'Rosa', hex: '#f29ac8' },
+  // nome traduzido em color.<id>
+  { id: 'red', hex: '#f07178' },
+  { id: 'orange', hex: '#f5a35c' },
+  { id: 'yellow', hex: '#e6c07b' },
+  { id: 'green', hex: '#93d3a6' },
+  { id: 'teal', hex: '#6fd0c8' },
+  { id: 'blue', hex: '#7aa7ff' },
+  { id: 'purple', hex: '#b69cff' },
+  { id: 'pink', hex: '#f29ac8' },
 ]
 const colorId = (v) => (COLORS.some((c) => c.id === v) ? v : null)
 
@@ -61,10 +63,11 @@ export const newEndpoint = () => ({
   offline: false, // "sem internet": derruba a conexão em vez de responder
 })
 
+// O aplicativo-alvo não é por aba: um campo só vale para o Mock inteiro (as regras de
+// todas as abas ativas valem para todos os apps capturados, então um campo por aba enganava).
 export const newTab = (n) => ({
   id: uid(),
   name: `Tab${n}`,
-  app: '', // nome do aplicativo; vazio = todos
   active: true,
   endpoints: [newEndpoint()],
 })
@@ -111,14 +114,11 @@ export const parseApps = (text) =>
     .filter(Boolean)
 
 // Só entram abas ativas e requisições com URL.
-// apps = [] significa "todos os aplicativos" (basta uma aba ativa sem app definido).
-export function buildRules(tabs) {
+// appsText = campo "Aplicativo" do Mock; vazio = todos os aplicativos (apps = []).
+export function buildRules(tabs, appsText) {
   const rules = []
-  const apps = new Set()
-  let allApps = false
 
   for (const tab of tabs.filter((t) => t.active)) {
-    let added = 0
     for (const ep of tab.endpoints) {
       const url = ep.url.trim()
       if (!url) continue
@@ -132,25 +132,18 @@ export function buildRules(tabs) {
         ResponseBody: ep.response,
         Offline: !!ep.offline,
       })
-      added++
     }
-    if (!added) continue
-
-    const names = parseApps(tab.app)
-    if (names.length === 0) allApps = true
-    names.forEach((n) => apps.add(n))
   }
 
-  return { rules, apps: allApps ? [] : [...apps] }
+  return { rules, apps: [...new Set(parseApps(appsText))] }
 }
 
 // ---------------------------------------------------------------
 // Exportar / importar
 // ---------------------------------------------------------------
 export const serializeTabs = (tabs) =>
-  tabs.map(({ name, app, active, endpoints }) => ({
+  tabs.map(({ name, active, endpoints }) => ({
     name,
-    app,
     active,
     endpoints: endpoints.map(({ title, color, regex, method, url, headers, body, status, response, offline }) => ({
       title,
@@ -175,7 +168,7 @@ const str = (v) => (v == null ? '' : typeof v === 'string' ? v : JSON.stringify(
 export function normalizeImport(parsed) {
   const list = Array.isArray(parsed) ? parsed : parsed?.tabs
   if (!Array.isArray(list) || list.length === 0) {
-    throw new Error('O arquivo não contém nenhuma aba.')
+    throw new Error(t('mockio.noTabs'))
   }
 
   return list.map((t, i) => {
@@ -183,7 +176,6 @@ export function normalizeImport(parsed) {
     return {
       id: uid(),
       name: str(t?.name) || `Tab${i + 1}`,
-      app: str(t?.app),
       active: t?.active !== false,
       endpoints: eps.map((e) => {
         const regex = e?.regex === true
@@ -205,4 +197,20 @@ export function normalizeImport(parsed) {
       }),
     }
   })
+}
+
+// Aplicativos de um arquivo importado: o campo "apps" (versão 2) ou, em arquivos antigos,
+// a junção dos apps que cada aba tinha.
+export function importedApps(parsed) {
+  if (typeof parsed?.apps === 'string') return parsed.apps
+  const list = Array.isArray(parsed) ? parsed : parsed?.tabs
+  const names = (Array.isArray(list) ? list : []).flatMap((t) => parseApps(str(t?.app)))
+  return [...new Set(names)].join(', ')
+}
+
+// junta dois textos de apps sem repetir ("Postman" + "curl, Postman" -> "Postman, curl")
+export function mergeApps(a, b) {
+  const seen = new Map()
+  for (const n of [...parseApps(a), ...parseApps(b)]) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n)
+  return [...seen.values()].join(', ')
 }

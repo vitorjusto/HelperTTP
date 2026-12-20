@@ -3,10 +3,12 @@ import BlockApps from './BlockApps'
 import { buildBlockApps, newAppRow } from './blockModel'
 import { useBlockEvents } from './useBlockEvents'
 import { dialog } from '../../Helpers/swal'
+import { useT } from '../../i18n'
 
 // Aba "Block": firewall por aplicativo. Enquanto estiver em execução, toda conexão
 // dos apps listados é derrubada (o resto da máquina não é afetado).
 export default function BlockBase({ proxy }) {
+  const t = useT()
   const [rows, setRows] = useState(() => [newAppRow()])
   const [busy, setBusy] = useState(false)
   const { items, clear } = useBlockEvents()
@@ -19,8 +21,8 @@ export default function BlockBase({ proxy }) {
     if (apps.length === 0) {
       dialog.fire({
         icon: 'info',
-        title: 'Nenhum aplicativo',
-        text: 'Adicione ao menos um aplicativo para bloquear.',
+        title: t('block.noneTitle'),
+        text: t('block.noneText'),
       })
       return
     }
@@ -29,7 +31,7 @@ export default function BlockBase({ proxy }) {
     try {
       clear()
       const res = await window.api.startProxy({ owner: 'block', processes: apps })
-      if (!res.ok) dialog.fire({ icon: 'error', title: 'Falha ao iniciar o bloqueio', text: res.error })
+      if (!res.ok) dialog.fire({ icon: 'error', title: t('block.startFailed'), text: res.error })
     } finally {
       setBusy(false)
     }
@@ -48,11 +50,8 @@ export default function BlockBase({ proxy }) {
     <>
       <section className="card block-apps">
         <div className="block-head">
-          <h2>Aplicativos sem internet</h2>
-          <p className="empty">
-            Enquanto estiver em execução, toda conexão destes aplicativos é derrubada. Use o nome do
-            processo; para parar de bloquear um deles, pare o bloqueio e desmarque ou remova a linha.
-          </p>
+          <h2>{t('block.title')}</h2>
+          <p className="empty">{t('block.help')}</p>
         </div>
         <BlockApps rows={rows} onChange={setRows} disabled={running} />
       </section>
@@ -60,16 +59,16 @@ export default function BlockBase({ proxy }) {
       <section className="card watch-list">
         {items.length === 0 ? (
           <p className="empty">
-            {running ? 'Nenhuma tentativa de conexão até agora…' : 'As conexões barradas aparecem aqui.'}
+            {running ? t('block.noAttempts') : t('block.idle')}
           </p>
         ) : (
           <div className="flows">
             <table>
               <thead>
                 <tr>
-                  <th className="c-m">Tipo</th>
-                  <th>Destino</th>
-                  <th className="c-z">Tentativas</th>
+                  <th className="c-m">{t('block.colType')}</th>
+                  <th>{t('block.colTarget')}</th>
+                  <th className="c-z">{t('block.colCount')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -89,22 +88,22 @@ export default function BlockBase({ proxy }) {
       <footer className="card actions">
         {running ? (
           <button className="btn danger" onClick={stop} disabled={busy}>
-            Parar
+            {t('proxy.stop')}
           </button>
         ) : (
           <button
             className="btn primary"
             onClick={run}
             disabled={busy || blocked}
-            title={blocked ? 'O proxy está em uso por outra aba' : undefined}
+            title={blocked ? t('proxy.inUse') : undefined}
           >
-            Executar
+            {t('proxy.run')}
           </button>
         )}
-        {running && <span className="live">Bloqueando</span>}
+        {running && <span className="live">{t('block.blocking')}</span>}
         <span className="spacer" />
         <button className="btn" onClick={clear} disabled={items.length === 0}>
-          Limpar lista
+          {t('block.clear')}
         </button>
       </footer>
     </>

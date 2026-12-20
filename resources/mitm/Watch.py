@@ -14,9 +14,10 @@ Eventos:
 import base64
 import codecs
 import json
+import ntpath
 import sys
 
-from mitmproxy import http
+from mitmproxy import ctx, http
 
 PREFIX = "@@MOCKXY@@"
 MAX_BODY = 512 * 1024   # corpos maiores são cortados (a tela avisa)
@@ -62,8 +63,31 @@ def body_info(msg) -> dict:
     return info
 
 
+def process_of(flow: http.HTTPFlow):
+    """
+    Nome e PID do aplicativo que abriu a conexão.
+
+    No modo local, o redirecionador do mitmproxy guarda essas informações no stream
+    da conexão do cliente (get_extra_info "process_name"/"pid"), mas não as copia para
+    o fluxo. Aqui buscamos pelo handler da conexão no addon "proxyserver".
+    Qualquer falha devolve (None, None): o Watch só mostra "desconhecido".
+    """
+    try:
+        server = ctx.master.addons.get("proxyserver")
+        handler = server.connections.get(flow.client_conn.id)
+        stream = handler.transports[handler.client].writer
+        name = stream.get_extra_info("process_name", None)
+        pid = stream.get_extra_info("pid", None)
+        if name:
+            name = ntpath.basename(str(name))  # caminho completo -> só o executável
+        return name, pid
+    except Exception:
+        return None, None
+
+
 def request(flow: http.HTTPFlow) -> None:
     req = flow.request
+    app, pid = process_of(flow)
     emit({
         "type": "request",
         "id": flow.id,
@@ -77,6 +101,8 @@ def request(flow: http.HTTPFlow) -> None:
             "started": req.timestamp_start,
             "headers": list(req.headers.items(multi=True)),
             "body": body_info(req),
+            "app": app,
+            "pid": pid,
         },
     })
 

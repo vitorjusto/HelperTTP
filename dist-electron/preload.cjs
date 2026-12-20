@@ -39,6 +39,10 @@ electron.contextBridge.exposeInMainWorld("api", {
   onBlockEvent: listen("block-event"),
   exportFile: (defaultName, data) => electron.ipcRenderer.invoke("export-file", { defaultName, data }),
   importFile: () => electron.ipcRenderer.invoke("import-file"),
+  // idioma das mensagens do processo principal
+  setLanguage: (lang) => electron.ipcRenderer.invoke("set-language", lang),
+  // arquivos da pasta temp do app (%APPDATA%\\HelperTTP\\temp)
+  loadTempFile: (name) => electron.ipcRenderer.invoke("load-temp-file", name),
   // certificado da CA do mitmproxy (Windows)
   certStatus: () => electron.ipcRenderer.invoke("cert-status"),
   installCert: () => electron.ipcRenderer.invoke("install-cert"),

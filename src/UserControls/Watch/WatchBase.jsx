@@ -5,10 +5,12 @@ import WatchDetail from './WatchDetail'
 import { useWatchFlows } from './useWatchFlows'
 import { parseApps } from '../Mock/mockModel'
 import { dialog } from '../../Helpers/swal'
+import { useT } from '../../i18n'
 
 // Aba "Watch": mostra tudo que passa pelo proxy (requisição + resposta),
 // com um painel de detalhes ao lado da lista, no estilo do mitmweb.
 export default function WatchBase({ proxy }) {
+  const t = useT()
   const { flows, clear } = useWatchFlows()
   const [app, setApp] = useState('')
   const [filter, setFilter] = useState('')
@@ -22,7 +24,7 @@ export default function WatchBase({ proxy }) {
     setBusy(true)
     try {
       const res = await window.api.startProxy({ owner: 'watch', processes: parseApps(app) })
-      if (!res.ok) dialog.fire({ icon: 'error', title: 'Falha ao iniciar o proxy', text: res.error })
+      if (!res.ok) dialog.fire({ icon: 'error', title: t('proxy.startFailed'), text: res.error })
     } finally {
       setBusy(false)
     }
@@ -41,7 +43,7 @@ export default function WatchBase({ proxy }) {
     const q = filter.trim().toLowerCase()
     if (!q) return flows
     return flows.filter((f) =>
-      `${f.method} ${f.url} ${f.res?.status ?? ''}`.toLowerCase().includes(q),
+      `${f.method} ${f.url} ${f.res?.status ?? ''} ${f.app ?? ''}`.toLowerCase().includes(q),
     )
   }, [flows, filter])
 
@@ -72,8 +74,8 @@ export default function WatchBase({ proxy }) {
           {flows.length === 0 ? (
             <p className="empty">
               {running
-                ? 'Aguardando requisições…'
-                : 'Escolha o aplicativo (ou deixe vazio para todos) e clique em Executar.'}
+                ? t('watch.waiting')
+                : t('watch.idle')}
             </p>
           ) : (
             <WatchList flows={visible} selectedId={selectedId} onSelect={setSelectedId} />

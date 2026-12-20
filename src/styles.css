@@ -498,3 +498,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 }
 .copyfield-tip.done { color: var(--ok); }
 .copyfield-tip.fail { color: var(--bad); }
+
+/* menu: configurações no rodapé */
+.sidebar-spacer { flex: 1; }
+.nav-label { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Mock: campo de aplicativo único no rodapé */
+.actions .field.app { flex: 0 1 280px; min-width: 160px; }
+.detail-app { margin-left: auto; }
+.detail-app b { color: var(--text); font-weight: 600; }

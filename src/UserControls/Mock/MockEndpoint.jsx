@@ -3,6 +3,7 @@ import CopyField from '../../Controls/CopyField'
 import MockHeaders from './MockHeaders'
 import ColorPicker from './ColorPicker'
 import InfoTip from './InfoTip'
+import { useT } from '../../i18n'
 
 function statusClass(s) {
   const n = Number(s)
@@ -10,17 +11,9 @@ function statusClass(s) {
   return n < 400 ? 'ok' : 'bad'
 }
 
-const REGEX_HELP =
-  'Com este botão ligado, Método, URL, Headers e Body desta regra passam a ser expressões regulares ' +
-  '(sintaxe do Python). A resposta não muda. ' +
-  'Método e nome do header precisam casar por inteiro, sem diferenciar maiúsculas (ex.: GET|POST). ' +
-  'URL (inclui a query string), valor do header e body casam se o padrão aparecer em qualquer ponto; ' +
-  'use ^ e $ para exigir o texto inteiro. ' +
-  'Ex.: ^https://api\\.site\\.com/users/\\d+$ . Dica: (?i) no começo ignora maiúsculas. ' +
-  'Se duas regras casarem, vale a que estiver mais acima.'
-
 // Uma requisição (regra) da aba: título, o que casar e o que responder.
 export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChange, onRemove, dnd }) {
+  const t = useT()
   const color = COLORS.find((c) => c.id === ep.color)
   const rx = !!ep.regex
   const fieldCls = (v) => `field mono ${rx ? 'rx' : ''} ${rx && regexProblem(v) ? 'invalid' : ''}`
@@ -42,8 +35,8 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
           draggable
           onDragStart={dnd.onDragStart}
           onDragEnd={dnd.onDragEnd}
-          title="Arraste para reordenar"
-          aria-label="Arrastar para reordenar"
+          title={t('rule.dragHint')}
+          aria-label={t('rule.dragAria')}
         >
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
             {[4, 8, 12].flatMap((y) => [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" />))}
@@ -53,13 +46,13 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
           className="field title"
           value={ep.title ?? tabName}
           onChange={(e) => onChange({ title: e.target.value })}
-          placeholder={tabName || 'Título da regra'}
-          aria-label="Título da regra"
+          placeholder={tabName || t('rule.titlePh')}
+          aria-label={t('rule.titlePh')}
           spellCheck="false"
         />
         <ColorPicker value={ep.color} onChange={(c) => onChange({ color: c })} />
         {canRemove && (
-          <button className="ghost" onClick={onRemove} aria-label="Remover requisição">
+          <button className="ghost" onClick={onRemove} aria-label={t('rule.remove')}>
             ×
           </button>
         )}
@@ -67,11 +60,11 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
 
       <div className="regex-row">
         <label className="switch mini">
-          <span>Regular expression</span>
+          <span>{t('rule.regex')}</span>
           <input type="checkbox" checked={rx} onChange={(e) => toggleRegex(e.target.checked)} />
           <i aria-hidden="true" />
         </label>
-        <InfoTip text={REGEX_HELP} />
+        <InfoTip text={t('rule.regexHelp')} />
       </div>
 
       <div className="row">
@@ -81,8 +74,8 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
             value={ep.method}
             onChange={(e) => onChange({ method: e.target.value })}
             list="mx-methods"
-            placeholder="Método (regex)"
-            aria-label="Método HTTP (regex)"
+            placeholder={t('rule.methodRegex')}
+            aria-label={t('rule.methodRegexAria')}
             spellCheck="false"
           />
         ) : (
@@ -90,7 +83,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
             className="field method"
             value={ep.method}
             onChange={(e) => onChange({ method: e.target.value })}
-            aria-label="Método HTTP"
+            aria-label={t('rule.methodAria')}
           >
             {METHODS.map((m) => (
               <option key={m}>{m}</option>
@@ -101,7 +94,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
           className={`${fieldCls(ep.url)} grow`}
           value={ep.url}
           onChange={(e) => onChange({ url: e.target.value })}
-          placeholder={rx ? 'URL (regex)' : 'URL'}
+          placeholder={rx ? t('rule.urlRegex') : 'URL'}
           aria-label="URL"
           spellCheck="false"
         />
@@ -114,8 +107,8 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
         rows={3}
         value={ep.body}
         onChange={(e) => onChange({ body: e.target.value })}
-        placeholder={rx ? 'Body (regex)' : 'Body'}
-        aria-label="Body"
+        placeholder={rx ? t('rule.bodyRegex') : t('rule.body')}
+        aria-label={t('rule.body')}
         spellCheck="false"
       />
       </CopyField>
@@ -129,16 +122,16 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
             value={ep.status}
             onChange={(e) => onChange({ status: e.target.value })}
             placeholder="200"
-            aria-label="Status da resposta"
+            aria-label={t('rule.status')}
             inputMode="numeric"
             maxLength={3}
             disabled={ep.offline}
           />
           <label
             className="switch"
-            title="Derruba a conexão sem responder nada, como se o aparelho estivesse sem internet"
+            title={t('rule.offlineHint')}
           >
-            <span>Sem internet</span>
+            <span>{t('rule.offline')}</span>
             <input
               type="checkbox"
               checked={!!ep.offline}
@@ -153,8 +146,8 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
           rows={5}
           value={ep.response}
           onChange={(e) => onChange({ response: e.target.value })}
-          placeholder={ep.offline ? 'A conexão será derrubada, sem resposta' : 'Resposta'}
-          aria-label="Resposta"
+          placeholder={ep.offline ? t('rule.offlinePh') : t('rule.response')}
+          aria-label={t('rule.response')}
           spellCheck="false"
           disabled={ep.offline}
         />

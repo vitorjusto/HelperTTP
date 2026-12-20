@@ -5,15 +5,12 @@
 // request:    { id, type: 'request', name, method, url, params: kv[], headers: kv[], auth, body }
 // kv:         { id, enabled, key, value }
 import { uid } from '../../Helpers/uid'
+import { t } from '../../i18n'
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
-export const AUTH_TYPES = [
-  { id: 'none', label: 'Sem autenticação' },
-  { id: 'bearer', label: 'Bearer Token' },
-  { id: 'basic', label: 'Basic Auth' },
-  { id: 'apikey', label: 'API Key' },
-]
+// rótulos traduzidos em auth.<id>
+export const AUTH_TYPES = ['none', 'bearer', 'basic', 'apikey']
 
 export const BODY_MODES = [
   { id: 'none', label: 'none' },
@@ -55,7 +52,7 @@ export const newAuth = () => ({
 
 export const newBody = () => ({ mode: 'none', rawType: 'json', raw: '', urlencoded: [newKv()], formdata: [newKv()] })
 
-export const newRequest = (name = 'Nova requisição') => ({
+export const newRequest = (name = t('request.newRequest')) => ({
   id: uid(),
   type: 'request',
   name,
@@ -67,9 +64,9 @@ export const newRequest = (name = 'Nova requisição') => ({
   body: newBody(),
 })
 
-export const newFolder = (name = 'Nova pasta') => ({ id: uid(), type: 'folder', name, items: [] })
+export const newFolder = (name = t('request.newFolder')) => ({ id: uid(), type: 'folder', name, items: [] })
 
-export const newCollection = (name = 'Nova coleção') => ({
+export const newCollection = (name = t('request.newCollection')) => ({
   id: uid(),
   type: 'collection',
   name,
@@ -226,7 +223,7 @@ const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 export function buildHttpRequest(req, vars) {
   const r = (s) => resolveVars(s ?? '', vars)
   let url = r(req.url).trim()
-  if (!url) throw new Error('Informe a URL da requisição.')
+  if (!url) throw new Error(t('request.urlRequired'))
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = `http://${url}`
 
   const headers = req.headers.filter((h) => h.enabled && h.key.trim()).map((h) => [r(h.key).trim(), r(h.value)])
@@ -247,10 +244,10 @@ export function buildHttpRequest(req, vars) {
     url += (url.includes('?') ? '&' : '?') + qs
   }
 
-  // corpo (GET/HEAD não levam corpo)
+  // corpo: só HEAD não leva (GET com corpo é enviado pelo módulo http do Node, veja main.ts)
   const b = req.body ?? newBody()
   let body = null
-  if (!['GET', 'HEAD'].includes(req.method)) {
+  if (req.method !== 'HEAD') {
     if (b.mode === 'raw' && b.raw) {
       body = { kind: 'text', text: r(b.raw) }
       const mime = RAW_TYPES.find((t) => t.id === b.rawType)?.mime ?? 'text/plain'
@@ -287,9 +284,9 @@ const normKv = (rows) =>
 export function normalizeNode(n) {
   if (!n || typeof n !== 'object') return null
   if (n.type === 'folder' || (n.type !== 'request' && Array.isArray(n.items) && n.type !== 'collection')) {
-    return { id: uid(), type: 'folder', name: String(n.name ?? 'Pasta'), items: (n.items ?? []).map(normalizeNode).filter(Boolean) }
+    return { id: uid(), type: 'folder', name: String(n.name ?? t('request.folder')), items: (n.items ?? []).map(normalizeNode).filter(Boolean) }
   }
-  const base = newRequest(String(n.name ?? 'Requisição'))
+  const base = newRequest(String(n.name ?? t('request.defaultName')))
   const method = String(n.method ?? 'GET').toUpperCase()
   return {
     ...base,
@@ -310,7 +307,7 @@ export function normalizeNode(n) {
 export const normalizeCollection = (c) => ({
   id: uid(),
   type: 'collection',
-  name: String(c?.name ?? 'Coleção'),
+  name: String(c?.name ?? t('request.collection')),
   variables: normKv(c?.variables),
   items: (c?.items ?? []).map(normalizeNode).filter(Boolean),
 })
@@ -380,7 +377,7 @@ function fromPostmanItem(item) {
     return { type: 'folder', name: item.name, items: item.item.map(fromPostmanItem) }
   }
   const rq = item.request ?? {}
-  const url = typeof rq.url === 'string' ? rq.url : rq.url?.raw ?? ''
+  const url = typeof rq.url === 'string' ? rq.url : rq.url?.raw ?? urlFromPostmanParts(rq.url)
   const body = newBody()
   const pb = rq.body
   if (pb?.mode === 'raw') {
@@ -409,7 +406,7 @@ function fromPostmanItem(item) {
 
 export const fromPostman = (data) =>
   normalizeCollection({
-    name: data.info?.name ?? 'Coleção do Postman',
+    name: data.info?.name ?? t('request.postmanCollection'),
     variables: pmKv(data.variable),
     items: data.item.map(fromPostmanItem),
   })
@@ -421,6 +418,41 @@ function toPostmanAuth(a) {
   if (a.type === 'basic') return { type: 'basic', basic: kv({ username: a.username, password: a.password }) }
   if (a.type === 'apikey') return { type: 'apikey', apikey: kv({ key: a.key, value: a.value, in: a.in }) }
   return undefined
+}
+
+// Postman sem "raw": monta a URL a partir de protocol/host/port/path/query
+function urlFromPostmanParts(u) {
+  if (!u || typeof u !== 'object') return ''
+  const host = Array.isArray(u.host) ? u.host.join('.') : u.host ?? ''
+  const path = Array.isArray(u.path) ? u.path.join('/') : u.path ?? ''
+  const q = (u.query ?? []).filter((x) => x && !x.disabled).map((x) => (x.value == null ? x.key : `${x.key}=${x.value}`))
+  return `${u.protocol ? `${u.protocol}://` : ''}${host}${u.port ? `:${u.port}` : ''}${path ? `/${path}` : ''}${q.length ? `?${q.join('&')}` : ''}`
+}
+
+// O Postman ignora o "raw" quando a URL vem como objeto: é preciso mandar host e path separados
+// (como o próprio Postman exporta). Ex.: {{baseUrl}}/api/ping -> host ["{{baseUrl}}"], path ["api","ping"]
+function toPostmanUrl(raw, params) {
+  const isVar = (s) => /^\{\{[^}]*\}\}$/.test(s)
+  const url = { raw }
+  let rest = splitUrl(raw).base
+  const proto = rest.match(/^([a-z][a-z0-9+.-]*):\/\//i)
+  if (proto) {
+    url.protocol = proto[1]
+    rest = rest.slice(proto[0].length)
+  }
+  const slash = rest.indexOf('/')
+  let host = slash >= 0 ? rest.slice(0, slash) : rest
+  const path = slash >= 0 ? rest.slice(slash + 1) : ''
+  const port = host.match(/:(\d+|\{\{[^}]+\}\})$/)
+  if (port && !isVar(host)) {
+    url.port = port[1]
+    host = host.slice(0, -port[0].length)
+  }
+  url.host = isVar(host) ? [host] : host.split('.')
+  if (path) url.path = path.split('/')
+  const query = toPmKv(params).map(({ type: _t, ...q }) => q)
+  if (query.length) url.query = query
+  return url
 }
 
 const toPmKv = (rows) =>
@@ -438,7 +470,7 @@ function toPostmanItem(n) {
     request: {
       method: n.method,
       header: toPmKv(n.headers).map(({ type: _t, ...h }) => h),
-      url: { raw: n.url, query: toPmKv(n.params).map(({ type: _t, ...q }) => q) },
+      url: toPostmanUrl(n.url, n.params),
       ...(body ? { body } : {}),
       ...(toPostmanAuth(n.auth) ? { auth: toPostmanAuth(n.auth) } : {}),
     },
@@ -450,3 +482,55 @@ export const toPostman = (c) => ({
   item: c.items.map(toPostmanItem),
   variable: cleanKv(c.variables).map((v) => ({ key: v.key, value: v.value, ...(v.enabled ? {} : { disabled: true }) })),
 })
+
+// ---------------------------------------------------------------
+// JSON com {{variaveis}}: troca por marcadores para validar/formatar
+// sem perder as variáveis (dentro ou fora de aspas)
+// ---------------------------------------------------------------
+export function maskJsonVars(text) {
+  const vars = []
+  let out = ''
+  let inStr = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (inStr && c === '\\') {
+      out += c + (text[i + 1] ?? '')
+      i++
+      continue
+    }
+    if (c === '{' && text[i + 1] === '{') {
+      const end = text.indexOf('}}', i + 2)
+      if (end > 0) {
+        const marker = `__HTTPVAR_${vars.push(text.slice(i, end + 2)) - 1}__`
+        out += inStr ? marker : `"${marker}"`
+        i = end + 1
+        continue
+      }
+    }
+    if (c === '"') inStr = !inStr
+    out += c
+  }
+  return { text: out, vars }
+}
+
+export const unmaskJsonVars = (text, vars) =>
+  text.replace(/"__HTTPVAR_(\d+)__"|__HTTPVAR_(\d+)__/g, (all, a, b) => vars[Number(a ?? b)] ?? all)
+
+// indent = 2 (Pretty) ou 0 (Minify). Devolve null se não for JSON válido.
+export function reformatJson(text, indent) {
+  const m = maskJsonVars(text)
+  try {
+    return unmaskJsonVars(JSON.stringify(JSON.parse(m.text), null, indent || undefined), m.vars)
+  } catch {
+    return null
+  }
+}
+
+export function jsonProblem(text) {
+  try {
+    JSON.parse(maskJsonVars(text).text)
+    return null
+  } catch (e) {
+    return e.message
+  }
+}

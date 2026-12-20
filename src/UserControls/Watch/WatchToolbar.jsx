@@ -1,35 +1,38 @@
+import { useT } from '../../i18n'
+
 export default function WatchToolbar({
   app, onAppChange, filter, onFilterChange,
   running, blocked, busy, onRun, onStop, onClear, total, shown,
 }) {
+  const t = useT()
   return (
     <section className="card watch-bar">
       <input
         className="field app mono"
         value={app}
         onChange={(e) => onAppChange(e.target.value)}
-        placeholder="Aplicativo (vazio = todos)"
-        aria-label="Aplicativo a observar"
-        title="Nome do processo, ex.: Postman ou chrome. Separe vários por vírgula. Vazio = todos os aplicativos."
+        placeholder={t('apps.placeholder')}
+        aria-label={t('watch.appAria')}
+        title={t('apps.hint')}
         disabled={running}
         spellCheck="false"
       />
 
       {running ? (
         <button className="btn danger" onClick={onStop} disabled={busy}>
-          Parar
+          {t('proxy.stop')}
         </button>
       ) : (
         <button
           className="btn primary"
           onClick={onRun}
           disabled={busy || blocked}
-          title={blocked ? 'O proxy está em uso pela aba Mock' : undefined}
+          title={blocked ? t('proxy.inUse') : undefined}
         >
-          Executar
+          {t('proxy.run')}
         </button>
       )}
-      {running && <span className="live">Observando</span>}
+      {running && <span className="live">{t('watch.watching')}</span>}
 
       <span className="spacer" />
 
@@ -37,13 +40,13 @@ export default function WatchToolbar({
         className="field filter"
         value={filter}
         onChange={(e) => onFilterChange(e.target.value)}
-        placeholder="Filtrar (método, URL, status)"
-        aria-label="Filtrar requisições"
+        placeholder={t('watch.filterPh')}
+        aria-label={t('watch.filterAria')}
         spellCheck="false"
       />
       <span className="count">{shown === total ? total : `${shown}/${total}`}</span>
       <button className="btn" onClick={onClear} disabled={total === 0}>
-        Limpar
+        {t('watch.clear')}
       </button>
     </section>
   )

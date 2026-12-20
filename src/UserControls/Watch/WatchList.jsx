@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
 import { formatDuration, formatSize, shortType, statusClass } from './watchFormat'
+import { useT } from '../../i18n'
 
 function displayUrl(f) {
   return `${f.host}${f.path}`
 }
 
 export default function WatchList({ flows, selectedId, onSelect }) {
+  const t = useT()
   const box = useRef(null)
   const stick = useRef(true) // acompanha o fim da lista, a menos que o usuário tenha subido
 
@@ -34,12 +36,12 @@ export default function WatchList({ flows, selectedId, onSelect }) {
         <thead>
           <tr>
             <th className="c-n">#</th>
-            <th className="c-m">Método</th>
+            <th className="c-m">{t('watch.colMethod')}</th>
             <th>URL</th>
-            <th className="c-s">Status</th>
-            <th className="c-t">Tipo</th>
-            <th className="c-z">Tamanho</th>
-            <th className="c-d">Tempo</th>
+            <th className="c-s">{t('watch.colStatus')}</th>
+            <th className="c-t">{t('watch.colType')}</th>
+            <th className="c-z">{t('watch.colSize')}</th>
+            <th className="c-d">{t('watch.colTime')}</th>
           </tr>
         </thead>
         <tbody>
@@ -56,7 +58,7 @@ export default function WatchList({ flows, selectedId, onSelect }) {
                 <td className="c-m mono">{f.method}</td>
                 <td className="c-u mono" title={f.url}>{displayUrl(f)}</td>
                 <td className={`c-s mono ${f.error ? 'bad' : statusClass(status)}`}>
-                  {f.error ? 'erro' : status ?? '…'}
+                  {f.error ? t('watch.error') : status ?? '…'}
                 </td>
                 <td className="c-t">{f.res ? shortType(f.res.headers) : ''}</td>
                 <td className="c-z">{f.res ? formatSize(f.res.body.size) : ''}</td>

@@ -1,15 +1,58 @@
-import { useCallback, useState } from 'react'
-import { newEndpoint, newTab } from './mockModel'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { newEndpoint, newTab, normalizeImport, serializeTabs } from './mockModel'
+
+const SAVE_FILE = 'mock-state.json' // fica em %APPDATA%\HelperTTP\temp
 
 // Todo o estado e as operações das abas/requisições ficam aqui.
 // Os componentes só recebem dados e callbacks.
+// O estado é salvo na pasta temp do app e recarregado ao abrir.
 export function useMockState() {
   const [tabs, setTabs] = useState(() => [newTab(1), newTab(2)])
+  const [apps, setApps] = useState('') // aplicativos-alvo do Mock inteiro (vazio = todos)
   const [selectedId, setSelectedId] = useState(() => tabs[0].id)
+  const [loaded, setLoaded] = useState(false)
 
   const selectedTab = tabs.find((t) => t.id === selectedId) ?? tabs[0]
   const tabId = selectedTab.id
 
+  // ------------------------------------------------------------- salvar / carregar
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const res = await window.api.loadTempFile?.(SAVE_FILE)
+        if (!alive || !res?.ok || !res.data) return
+        const saved = JSON.parse(res.data)
+        const restored = normalizeImport(saved)
+        setTabs(restored)
+        setApps(typeof saved.apps === 'string' ? saved.apps : '')
+        const i = Number.isInteger(saved.selectedIndex) ? saved.selectedIndex : 0
+        setSelectedId(restored[Math.min(Math.max(i, 0), restored.length - 1)].id)
+      } catch (e) {
+        console.error('[mock] não foi possível carregar o estado salvo:', e)
+      } finally {
+        if (alive) setLoaded(true)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // grava com atraso (não a cada tecla), só depois de carregar para não apagar o salvo
+  const timer = useRef(null)
+  useEffect(() => {
+    if (!loaded) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const selectedIndex = Math.max(0, tabs.findIndex((t) => t.id === selectedId))
+      const data = { app: 'HelperTTP', version: 2, apps, selectedIndex, tabs: serializeTabs(tabs) }
+      window.api.saveTempFile?.(SAVE_FILE, JSON.stringify(data, null, 2))
+    }, 400)
+    return () => clearTimeout(timer.current)
+  }, [tabs, apps, selectedId, loaded])
+
+  // ------------------------------------------------------------- abas e regras
   const patchTab = useCallback(
     (id, patch) => setTabs((all) => all.map((t) => (t.id === id ? { ...t, ...patch } : t))),
     [],
@@ -79,6 +122,8 @@ export function useMockState() {
 
   return {
     tabs,
+    apps,
+    setApps,
     selectedTab,
     selectTab: setSelectedId,
     patchTab,

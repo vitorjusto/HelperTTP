@@ -48,6 +48,12 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('export-file', { defaultName, data }),
   importFile: () => ipcRenderer.invoke('import-file'),
 
+  // idioma das mensagens do processo principal
+  setLanguage: (lang: string) => ipcRenderer.invoke('set-language', lang),
+
+  // arquivos da pasta temp do app (%APPDATA%\\HelperTTP\\temp)
+  loadTempFile: (name: string) => ipcRenderer.invoke('load-temp-file', name),
+
   // certificado da CA do mitmproxy (Windows)
   certStatus: () => ipcRenderer.invoke('cert-status'),
   installCert: () => ipcRenderer.invoke('install-cert'),

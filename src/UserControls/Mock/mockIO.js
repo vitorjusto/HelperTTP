@@ -1,63 +1,67 @@
 // Exportar / importar abas: diálogos (swal2) + seletor de arquivo do sistema.
 import { dialog, toast } from '../../Helpers/swal'
-import { normalizeImport, serializeTabs } from './mockModel'
+import { t } from '../../i18n'
+import { importedApps, normalizeImport, serializeTabs } from './mockModel'
 
 const fail = (title, text) => dialog.fire({ icon: 'error', title, text })
 
 const slug = (s) =>
   (s || 'tab').trim().replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '') || 'tab'
 
-export async function exportTabs(tabs, selectedTab) {
+export async function exportTabs(tabs, selectedTab, apps) {
   const choice = await dialog.fire({
-    title: 'Exportar',
-    text: 'O que você quer exportar?',
+    title: t('mockio.exportTitle'),
+    text: t('mockio.whatExport'),
     showDenyButton: true,
     showCancelButton: true,
-    confirmButtonText: 'Tab atual',
-    denyButtonText: 'Todas as tabs',
-    cancelButtonText: 'Cancelar',
+    confirmButtonText: t('mockio.currentTab'),
+    denyButtonText: t('mockio.allTabs'),
+    cancelButtonText: t('common.cancel'),
   })
   if (choice.isDismissed) return
 
   const current = choice.isConfirmed
-  const payload = { app: 'HelperTTP', version: 1, tabs: serializeTabs(current ? [selectedTab] : tabs) }
-  const fileName = current ? `${slug(selectedTab.name)}.json` : 'mockxy-tabs.json'
+  // versão 2: o aplicativo-alvo é um campo só, fora das abas
+  const payload = { app: 'HelperTTP', version: 2, apps: apps ?? '', tabs: serializeTabs(current ? [selectedTab] : tabs) }
+  const fileName = current ? `${slug(selectedTab.name)}.json` : 'helperttp-mock.json'
 
   const res = await window.api.exportFile(fileName, JSON.stringify(payload, null, 2))
   if (res.canceled) return
-  if (!res.ok) return fail('Falha ao exportar', res.error)
+  if (!res.ok) return fail(t('io.exportFailed'), res.error)
 
-  toast.fire({ icon: 'success', title: 'Exportado', text: res.path })
+  toast.fire({ icon: 'success', title: t('io.exported'), text: res.path })
 }
 
-// Devolve { mode: 'replace' | 'append', tabs } ou null se o usuário desistiu.
+// Devolve { mode: 'replace' | 'append', tabs, apps } ou null se o usuário desistiu.
 export async function importTabs() {
   const res = await window.api.importFile()
   if (res.canceled) return null
   if (!res.ok) {
-    await fail('Falha ao importar', res.error)
+    await fail(t('io.importFailed'), res.error)
     return null
   }
 
-  let tabs
+  let tabs, apps
   try {
-    tabs = normalizeImport(JSON.parse(res.data))
+    const parsed = JSON.parse(res.data)
+    tabs = normalizeImport(parsed)
+    apps = importedApps(parsed)
   } catch (e) {
-    await fail('Arquivo inválido', e instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : e.message)
+    await fail(t('io.invalidFile'), e instanceof SyntaxError ? t('io.notJson') : e.message)
     return null
   }
 
   const choice = await dialog.fire({
-    title: 'Importar',
-    text: `O arquivo tem ${tabs.length} aba(s). Sobrescrever todas as regras atuais ou apenas adicionar as abas?`,
+    title: t('mockio.importTitle'),
+    text: t('mockio.importQuestion', { n: tabs.length }),
     showDenyButton: true,
     showCancelButton: true,
-    confirmButtonText: 'Sobrescrever tudo',
-    denyButtonText: 'Adicionar abas',
-    cancelButtonText: 'Cancelar',
+    confirmButtonText: t('mockio.overwrite'),
+    denyButtonText: t('mockio.add'),
+    cancelButtonText: t('common.cancel'),
   })
   if (choice.isDismissed) return null
 
-  toast.fire({ icon: 'success', title: `${tabs.length} aba(s) importada(s)` })
-  return { mode: choice.isConfirmed ? 'replace' : 'append', tabs }
+  toast.fire({ icon: 'success', title: t('mockio.imported', { n: tabs.length }) })
+  return { mode: choice.isConfirmed ? 'replace' : 'append', tabs, apps }
 }

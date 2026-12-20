@@ -7,6 +7,8 @@ import { buildHttpRequest, destinations, findNode, varMap } from './requestModel
 import { exportCollections, importCollections } from './collectionIO'
 import { dialog } from '../../Helpers/swal'
 import { uid } from '../../Helpers/uid'
+import { useT } from '../../i18n'
+import { useTreeWidth } from './useTreeWidth'
 import './request.css'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -14,7 +16,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 // Aba "Request": cliente REST no estilo do Postman.
 // As requisições saem do processo principal do Electron (sem CORS e sem passar pelo Python).
 export default function RequestBase() {
+  const t = useT()
   const m = useRequestState()
+  const tree = useTreeWidth()
   const rootRef = useRef(null)
   const tab = m.selectedTab
   const collection = m.collectionOf(tab)
@@ -57,17 +61,17 @@ export default function RequestBase() {
     }
     const preferred = list.find((d) => d.collectionId === tab.collectionId)?.id ?? list[0].id
     const r = await dialog.fire({
-      title: 'Salvar requisição',
+      title: t('save.title'),
       html: `
         <div class="mx-form">
-          <label>Nome<input id="mx-save-name" class="field" value="${esc(defaultName)}" spellcheck="false"></label>
-          <label>Salvar em<select id="mx-save-dest" class="field">
+          <label>${esc(t('common.name'))}<input id="mx-save-name" class="field" value="${esc(defaultName)}" spellcheck="false"></label>
+          <label>${esc(t('save.saveIn'))}<select id="mx-save-dest" class="field">
             ${list.map((d) => `<option value="${d.id}|${d.collectionId}" ${d.id === preferred ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
           </select></label>
         </div>`,
       showCancelButton: true,
-      confirmButtonText: 'Salvar',
-      cancelButtonText: 'Cancelar',
+      confirmButtonText: t('common.save'),
+      cancelButtonText: t('common.cancel'),
       focusConfirm: false,
       didOpen: () => {
         const el = document.getElementById('mx-save-name')
@@ -77,7 +81,7 @@ export default function RequestBase() {
       preConfirm: () => {
         const name = document.getElementById('mx-save-name').value.trim()
         if (!name) {
-          dialog.showValidationMessage('Dê um nome para a requisição.')
+          dialog.showValidationMessage(t('save.nameRequired'))
           return false
         }
         const [parentId, collectionId] = document.getElementById('mx-save-dest').value.split('|')
@@ -87,42 +91,46 @@ export default function RequestBase() {
     return r.isConfirmed ? r.value : null
   }
 
-  const saveTab = async (t = tab) => {
-    if (!t || t.kind !== 'request') return false
-    if (t.refId && findNode(m.collections, t.refId)) return m.saveTab(t.id)
-    const dest = await askDestination(t.draft.name === 'Sem título' ? '' : t.draft.name)
-    return dest ? m.saveTab(t.id, dest) : false
+  const saveTab = async (tb = tab) => {
+    if (!tb || tb.kind !== 'request') return false
+    if (tb.refId && findNode(m.collections, tb.refId)) return m.saveTab(tb.id)
+    const dest = await askDestination(tb.draft.name)
+    return dest ? m.saveTab(tb.id, dest) : false
   }
 
-  const closeTab = async (t) => {
-    if (t.dirty) {
+  const closeTab = async (tb) => {
+    if (tb.dirty) {
       const r = await dialog.fire({
-        title: 'Alterações não salvas',
-        text: `Salvar "${m.tabTitle(t)}" antes de fechar?`,
+        title: t('close.title'),
+        text: t('close.text', { name: m.tabTitle(tb) }),
         showDenyButton: true,
         showCancelButton: true,
-        confirmButtonText: 'Salvar',
-        denyButtonText: 'Descartar',
-        cancelButtonText: 'Cancelar',
+        confirmButtonText: t('common.save'),
+        denyButtonText: t('common.discard'),
+        cancelButtonText: t('common.cancel'),
       })
       if (r.isDismissed) return
-      if (r.isConfirmed && !(await saveTab(t))) return
+      if (r.isConfirmed && !(await saveTab(tb))) return
     }
-    m.closeTab(t.id)
+    m.closeTab(tb.id)
   }
 
   // ------------------------------------------------------------- árvore
   const confirmDelete = async (id) => {
     const hit = findNode(m.collections, id)
     if (!hit) return
-    const what = { collection: 'a coleção', folder: 'a pasta', request: 'a requisição' }[hit.node.type]
+    const parts = [
+      t(`del.${hit.node.type}`, { name: hit.node.name }),
+      hit.node.items?.length ? t('del.withChildren') : '',
+      t('del.noUndo'),
+    ]
     const r = await dialog.fire({
       icon: 'warning',
-      title: 'Excluir?',
-      text: `Excluir ${what} "${hit.node.name}"${hit.node.items?.length ? ' e tudo o que está dentro dela' : ''}? Não dá para desfazer.`,
+      title: t('del.title'),
+      text: parts.filter(Boolean).join(' '),
       showCancelButton: true,
-      confirmButtonText: 'Excluir',
-      cancelButtonText: 'Cancelar',
+      confirmButtonText: t('common.delete'),
+      cancelButtonText: t('common.cancel'),
     })
     if (r.isConfirmed) m.deleteNode(id)
   }
@@ -152,8 +160,14 @@ export default function RequestBase() {
   const activeRefId = tab?.kind === 'request' ? tab.refId : null
   const path = tab?.refId ? (findNode(m.collections, tab.refId)?.path.slice(0, -1).map((n) => n.name) ?? []) : []
 
+  // mantém a aba selecionada visível quando a barra rola na horizontal
+  const tabsRef = useRef(null)
+  useEffect(() => {
+    tabsRef.current?.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab?.id, m.tabs.length])
+
   return (
-    <div className="rq" ref={rootRef}>
+    <div className={`rq ${tree.dragging ? 'resizing' : ''}`} ref={rootRef} style={{ '--tree-w': `${tree.width}px` }}>
       <CollectionTree
         collections={m.collections}
         activeId={activeRefId}
@@ -172,36 +186,47 @@ export default function RequestBase() {
         onMoveCollection={m.moveCollection}
       />
 
+      <div
+        className={`rq-resizer ${tree.dragging ? 'dragging' : ''}`}
+        role="separator"
+        aria-orientation="vertical"
+        aria-valuenow={tree.width}
+        aria-valuemin={tree.min}
+        aria-valuemax={tree.max}
+        title={t('tree.resize')}
+        {...tree.handleProps}
+      />
+
       <div className="rq-main">
-        <div className="tabs rq-tabs" role="tablist">
-          {m.tabs.map((t) => (
+        <div className="tabs rq-tabs" role="tablist" ref={tabsRef}>
+          {m.tabs.map((tb) => (
             <div
-              key={t.id}
-              className={`tab ${t.id === tab?.id ? 'on' : ''}`}
-              onAuxClick={(e) => e.button === 1 && closeTab(t)}
-              title={m.tabTitle(t)}
+              key={tb.id}
+              className={`tab ${tb.id === tab?.id ? 'on' : ''}`}
+              onAuxClick={(e) => e.button === 1 && closeTab(tb)}
+              title={m.tabTitle(tb)}
             >
-              <button role="tab" aria-selected={t.id === tab?.id} onClick={() => m.selectTab(t.id)}>
-                {t.kind === 'request' ? <MethodBadge method={t.draft.method} /> : <span className="mbadge m-col">COL</span>}
-                {m.tabTitle(t)}
+              <button role="tab" aria-selected={tb.id === tab?.id} onClick={() => m.selectTab(tb.id)}>
+                {tb.kind === 'request' ? <MethodBadge method={tb.draft.method} /> : <span className="mbadge m-col">COL</span>}
+                <span className="tab-name">{m.tabTitle(tb)}</span>
               </button>
-              {t.dirty && <span className="dirty" title="Alterações não salvas" />}
-              <button className="x" aria-label={`Fechar ${m.tabTitle(t)}`} onClick={() => closeTab(t)}>
+              {tb.dirty && <span className="dirty" title={t('tabs.unsaved')} />}
+              <button className="x" aria-label={t('tabs.close', { name: m.tabTitle(tb) })} onClick={() => closeTab(tb)}>
                 ×
               </button>
             </div>
           ))}
-          <button className="tab add" onClick={m.newTab} aria-label="Nova requisição" title="Nova requisição">
+          <button className="tab add" onClick={m.newTab} aria-label={t('tabs.new')} title={t('tabs.new')}>
             +
           </button>
         </div>
 
         {!tab && (
           <div className="card rq-welcome">
-            <h2>Nenhuma requisição aberta</h2>
-            <p className="empty">Abra uma requisição de uma coleção à esquerda ou crie uma nova.</p>
+            <h2>{t('welcome.title')}</h2>
+            <p className="empty">{t('welcome.text')}</p>
             <button className="btn primary" onClick={m.newTab}>
-              Nova requisição
+              {t('tabs.new')}
             </button>
           </div>
         )}

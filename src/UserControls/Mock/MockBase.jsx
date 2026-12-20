@@ -5,12 +5,14 @@ import MockEndpoint from './MockEndpoint'
 import MockFooter from './MockFooter'
 import { useMockState } from './useMockState'
 import { useDragReorder } from './useDragReorder'
-import { buildRules, METHODS } from './mockModel'
+import { buildRules, mergeApps, METHODS } from './mockModel'
 import { exportTabs, importTabs } from './mockIO'
 import { dialog, toast } from '../../Helpers/swal'
+import { useT } from '../../i18n'
 
 // Aba "Mock": só compõe os componentes e liga as ações (executar/parar/exportar/importar).
 export default function MockBase({ proxy }) {
+  const t = useT()
   const m = useMockState()
   const dndFor = useDragReorder(m.moveEndpoint)
   const [busy, setBusy] = useState(false)
@@ -21,12 +23,12 @@ export default function MockBase({ proxy }) {
 
   // Gera as regras das abas ativas; avisa e devolve null se não houver nenhuma.
   const collect = () => {
-    const built = buildRules(m.tabs)
+    const built = buildRules(m.tabs, m.apps)
     if (built.rules.length > 0) return built
     dialog.fire({
       icon: 'info',
-      title: 'Nada para executar',
-      text: 'Deixe ao menos uma aba ativa com uma requisição que tenha URL.',
+      title: t('mock.nothingTitle'),
+      text: t('mock.nothingText'),
     })
     return null
   }
@@ -36,7 +38,7 @@ export default function MockBase({ proxy }) {
     const jsonPath = await window.api.saveTempFile('rules.json', JSON.stringify(rules, null, 2))
     const res = await window.api.startProxy({ owner: 'mock', jsonPath, processes: apps })
     if (!res.ok) {
-      dialog.fire({ icon: 'error', title: 'Falha ao iniciar o proxy', text: res.error })
+      dialog.fire({ icon: 'error', title: t('proxy.startFailed'), text: res.error })
       return false
     }
     startedApps.current = apps
@@ -64,11 +66,11 @@ export default function MockBase({ proxy }) {
       const norm = (list) => JSON.stringify([...(list ?? [])].sort())
       if (startedApps.current && norm(startedApps.current) === norm(built.apps)) {
         await window.api.saveTempFile('rules.json', JSON.stringify(built.rules, null, 2))
-        toast.fire({ icon: 'success', title: 'Regras recarregadas' })
+        toast.fire({ icon: 'success', title: t('mock.reloaded') })
       } else {
         await window.api.stopProxy()
         if (await launch(built.rules, built.apps)) {
-          toast.fire({ icon: 'success', title: 'Proxy reiniciado com os novos aplicativos' })
+          toast.fire({ icon: 'success', title: t('mock.restarted') })
         }
       }
     } finally {
@@ -88,8 +90,13 @@ export default function MockBase({ proxy }) {
   const onImport = async () => {
     const result = await importTabs()
     if (!result) return
-    if (result.mode === 'replace') m.replaceTabs(result.tabs)
-    else m.appendTabs(result.tabs)
+    if (result.mode === 'replace') {
+      m.replaceTabs(result.tabs)
+      if (result.apps) m.setApps(result.apps)
+    } else {
+      m.appendTabs(result.tabs)
+      if (result.apps) m.setApps(mergeApps(m.apps, result.apps))
+    }
   }
 
   const tab = m.selectedTab
@@ -126,19 +133,21 @@ export default function MockBase({ proxy }) {
           />
         ))}
 
-        <button className="add-endpoint" onClick={m.addEndpoint} aria-label="Adicionar requisição">
+        <button className="add-endpoint" onClick={m.addEndpoint} aria-label={t('mock.addRule')}>
           +
         </button>
       </div>
 
       <MockFooter
+        apps={m.apps}
+        onAppsChange={m.setApps}
         running={running}
         blocked={blocked}
         busy={busy}
         onRun={run}
         onStop={stop}
         onReload={reload}
-        onExport={() => exportTabs(m.tabs, tab)}
+        onExport={() => exportTabs(m.tabs, tab, m.apps)}
         onImport={onImport}
       />
     </>

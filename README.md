@@ -16,18 +16,21 @@
 ### Request: cliente REST
 Faz requisições HTTP. A interface segue o estilo do Postman.
 
-- **Coleções** na lateral, com **pastas e subpastas**. Dá para arrastar e soltar, renomear com duplo clique, duplicar, excluir e filtrar.
+- **Coleções** na lateral, com **pastas e subpastas**. Dá para arrastar e soltar, renomear com duplo clique, duplicar, excluir e filtrar. A largura da lateral é ajustável arrastando a borda (de 290 a 640 px; duplo clique volta ao mínimo).
 - **Variáveis de ambiente por coleção** (`{{baseUrl}}`, `{{token}}`…), aceitas na URL, nos params, nos headers, na auth e no body. O app avisa quando falta alguma.
 - Configuração da requisição em abas: **Params** (sincronizado com a URL), **Auth** (Bearer, Basic, API Key no header ou no query), **Headers** e **Body** (raw JSON/Text/XML/HTML/JS, x-www-form-urlencoded, form-data).
-- **Resposta** com status, tempo, tamanho, body em Pretty/Raw, prévia de imagem e headers (inclusive vários `Set-Cookie`).
+- **Resposta** com status, tempo, tamanho, body JSON em **Pretty** (indentado) ou **Minify** (uma linha), prévia de imagem e headers (inclusive vários `Set-Cookie`). O editor de body também tem Pretty/Minify, mantendo as `{{variáveis}}`.
+- **GET com body** é permitido (como no Postman). Só HEAD é enviado sem corpo.
 - Várias requisições abertas em **abas**, com aviso de alterações não salvas. **Ctrl+Enter** envia, **Ctrl+S** salva e dá para **cancelar** uma requisição em andamento.
 - **Importar/exportar** no formato do HelperTTP ou **Postman Collection v2.1**.
-- As requisições saem do processo principal do Electron (`fetch` do Node), então não esbarram em CORS. Não passam pelo mitmproxy nem pelo Python.
+- As requisições saem do processo principal do Electron (`fetch` do Node; GET com body usa o módulo `http`/`https`), então não esbarram em CORS. Não passam pelo mitmproxy nem pelo Python.
 
 ### Mock: respostas simuladas
 Intercepta o tráfego de aplicativos escolhidos e devolve respostas definidas por você.
 
-- **Abas de regras**, cada uma com nome, aplicativos-alvo (ex.: `chrome, Postman`; vazio = todos) e chave de ativa/inativa.
+- **Abas de regras**, cada uma com nome e chave de ativa/inativa.
+- Um campo **Aplicativo** único (no rodapé, ex.: `chrome, Postman`; vazio = todos) define quem passa pelo proxy. As regras de todas as abas ativas valem para esses aplicativos.
+- As abas e regras são **salvas automaticamente** em `%APPDATA%\HelperTTP\temp\mock-state.json` e voltam ao abrir o app.
 - Cada regra diz o que procurar na requisição (método, URL e, se quiser, headers e body) e o que devolver (status e body). Tem também título e cor para organizar.
 - Quando mais de uma regra serve para a mesma requisição, vale a mais específica (a que também confere headers ou body).
 - Modo **regex** para método, URL, headers e body.
@@ -37,7 +40,7 @@ Intercepta o tráfego de aplicativos escolhidos e devolve respostas definidas po
 - Importar/exportar as abas em JSON.
 
 ### Watch: monitor de tráfego
-Mostra em tempo real as requisições de um aplicativo (ou de todos): método, URL, status, tempo, tamanho, headers e body da requisição e da resposta. A lista pode ser filtrada.
+Mostra em tempo real as requisições de um aplicativo (ou de todos): método, URL, status, tempo, tamanho, headers e body da requisição e da resposta, e o **aplicativo** que fez cada requisição. Requisições que falham (servidor fora do ar, conexão recusada) também aparecem, como erro. A lista pode ser filtrada, inclusive pelo nome do app.
 
 ### Block: firewall por aplicativo
 Corta toda a rede (TCP, UDP, DNS e HTTP) dos aplicativos escolhidos e lista o que foi bloqueado. O resto da máquina não é afetado.
@@ -45,7 +48,8 @@ Corta toda a rede (TCP, UDP, DNS e HTTP) dos aplicativos escolhidos e lista o qu
 ### Outros
 - **Botão de copiar** nos campos de várias linhas (aparece ao passar o mouse, como nos blocos de código do Notion).
 - **Instalação do certificado** HTTPS do mitmproxy com um clique, na primeira vez que um proxy roda num PC novo.
-- Coleções, abas e regras ficam salvas entre as sessões.
+- **Configurações** (menu lateral): idioma (**inglês**, padrão, ou **português**) e **tema** (8 opções), salvos neste computador.
+- Ficam salvos entre as sessões: coleções e abas da aba Request, abas e regras do Mock, idioma e tema. A lista do Block **ainda não é salva**.
 
 ---
 
@@ -156,15 +160,13 @@ Arquivos exportados antes da troca de nome (Mockxy) continuam sendo importados.
 
 ---
 
-## Temas
+## Idioma e temas
 
-O tema é definido no atributo `data-theme` do `index.html`:
+Em **Configurações** (rodapé do menu lateral) dá para trocar o idioma (inglês ou português) e o tema. Tudo muda na hora e fica salvo.
 
-```html
-<html lang="en" data-theme="default">
-```
+Temas disponíveis: `default` (azul), `default-dark`, `dark-neutral` (cinza), `dark-purple`, `dark-aqua`, `dark-green`, `dark-orange` e `dark-red`. As cores ficam em `src/themes.css`.
 
-Disponíveis: `default`, `default-dark`, `dark-neutral`, `dark-aqua`, `dark-green`, `dark-orange`, `dark-red`. As cores ficam em `src/themes.css`.
+As traduções ficam em `src/i18n/strings.js`, no formato `chave: ['English', 'Português']`. Nos componentes, use `const t = useT()` e `t('chave')`; fora de componentes, `import { t } from '../../i18n'`.
 
 ---
 
@@ -178,11 +180,13 @@ Disponíveis: `default`, `default-dark`, `dark-neutral`, `dark-aqua`, `dark-gree
 │  ├─ App.jsx            menu lateral e troca de telas
 │  ├─ Controls/          componentes compartilhados (CopyField)
 │  ├─ Helpers/           swal, uid, status do proxy
+│  ├─ i18n/              idioma e tema (index.jsx) e traduções (strings.js)
 │  └─ UserControls/
 │     ├─ Request/        cliente REST (coleções, editor, resposta, import/export)
 │     ├─ Mock/           regras de mock
 │     ├─ Watch/          monitor de tráfego
-│     └─ Block/          firewall por aplicativo
+│     ├─ Block/          firewall por aplicativo
+│     └─ Settings/       idioma e tema
 ├─ resources/mitm/
 │  ├─ Proxy.py           addon do Mock
 │  ├─ Watch.py           addon do Watch
@@ -195,7 +199,7 @@ Disponíveis: `default`, `default-dark`, `dark-neutral`, `dark-aqua`, `dark-gree
 └─ electron-builder.json5
 ```
 
-**Dados do usuário** (coleções, abas e regras): `%APPDATA%\HelperTTP`.
+**Dados do usuário**: `%APPDATA%\HelperTTP` (coleções, abas, idioma e tema no armazenamento do app; regras do Mock em `temp\mock-state.json`).
 
 ---
 
