@@ -106,8 +106,8 @@ As traduções ficam em `src/i18n/strings.js`, no formato `chave: ['English', 'P
 
 ```bash
 # 1. Clonar o repositório
-git clone https://github.com/vitorjusto/Mockxy.git
-cd Mockxy
+git clone https://github.com/vitorjusto/HelperTTP.git
+cd HelperTTP
 
 # 2. Instalar as dependências
 npm install
