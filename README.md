@@ -14,9 +14,9 @@
 ## Funcionalidades
 
 ### Request: cliente REST
-Faz requisições HTTP. A interface segue o estilo do Postman.
+Faz requisições HTTP.
 
-- **Coleções** na lateral, com **pastas e subpastas**. Dá para arrastar e soltar, renomear com duplo clique, duplicar, excluir e filtrar. A largura da lateral é ajustável arrastando a borda (de 290 a 640 px; duplo clique volta ao mínimo).
+- **Coleções** na lateral, com **pastas e subpastas**. Dá para arrastar e soltar, renomear com duplo clique, duplicar, excluir e filtrar. A largura da lateral é ajustável arrastando a borda.
 - **Variáveis de ambiente por coleção** (`{{baseUrl}}`, `{{token}}`…), aceitas na URL, nos params, nos headers, na auth e no body. O app avisa quando falta alguma.
 - Configuração da requisição em abas: **Params** (sincronizado com a URL), **Auth** (Bearer, Basic, API Key no header ou no query), **Headers** e **Body** (raw JSON/Text/XML/HTML/JS, x-www-form-urlencoded, form-data).
 - **Resposta** com status, tempo, tamanho, body JSON em **Pretty** (indentado) ou **Minify** (uma linha), prévia de imagem e headers (inclusive vários `Set-Cookie`). O editor de body também tem Pretty/Minify, mantendo as `{{variáveis}}`.
@@ -46,7 +46,6 @@ Mostra em tempo real as requisições de um aplicativo (ou de todos): método, U
 Corta toda a rede (TCP, UDP, DNS e HTTP) dos aplicativos escolhidos e lista o que foi bloqueado. O resto da máquina não é afetado.
 
 ### Outros
-- **Botão de copiar** nos campos de várias linhas (aparece ao passar o mouse, como nos blocos de código do Notion).
 - **Instalação do certificado** HTTPS do mitmproxy com um clique, na primeira vez que um proxy roda num PC novo.
 - **Configurações** (menu lateral): idioma (**inglês**, padrão, ou **português**) e **tema** (8 opções), salvos neste computador.
 - Ficam salvos entre as sessões: coleções e abas da aba Request, abas e regras do Mock, idioma e tema. A lista do Block **ainda não é salva**.
@@ -78,73 +77,7 @@ Corta toda a rede (TCP, UDP, DNS e HTTP) dos aplicativos escolhidos e lista o qu
 |---|---|
 | Usar o app instalado | Windows 10/11 x64 e permissão de administrador |
 | Desenvolver | [Node.js](https://nodejs.org) 18+ (recomendado 20 ou 22) e npm |
-| Rodar Mock/Watch/Block em desenvolvimento | `mitmdump.exe` em `resources/mitm/bin` (`npm run mitm:fetch`) **ou** mitmproxy instalado no PATH |
-
----
-
-## Desenvolvimento
-
-```bash
-npm install
-npm run mitm:fetch   # baixa o mitmdump para resources/mitm/bin (uma vez só)
-npm run dev          # abre o app com hot reload
-```
-
-> Para Mock, Watch e Block funcionarem, abra o terminal **como administrador** antes do `npm run dev`.
-
-### Scripts
-
-| Comando | O que faz |
-|---|---|
-| `npm run dev` | Sobe o Vite + Electron em modo desenvolvimento |
-| `npm run build` | Baixa o mitmdump (se faltar), compila e gera o instalador |
-| `npm run mitm:fetch` | Baixa o mitmproxy standalone (veja as opções abaixo) |
-| `npm run lint` | ESLint |
-
-### Opções do `mitm:fetch`
-
-```bash
-npm run mitm:fetch                                   # versão padrão (pula se já existir)
-npm run mitm:fetch -- --force                        # baixa de novo
-npm run mitm:fetch -- --version 12.3.1               # outra versão
-npm run mitm:fetch -- --from "C:\Program Files\mitmproxy\bin"   # copia de uma instalação local (inicia mais rápido)
-npm run mitm:fetch -- --zip "C:\Downloads\mitmproxy-12.3.1-windows-x86_64.zip"  # usa um zip já baixado
-```
-
-Se o download automático falhar, baixe `mitmproxy-<versão>-windows-x86_64.zip` em <https://mitmproxy.org/downloads/> e use a opção `--zip`.
-
----
-
-## Gerar o instalador
-
-```bash
-npm run build
-```
-
-Resultado em `release/<versão>/`:
-
-| Arquivo | Uso |
-|---|---|
-| `HelperTTP-Windows-<versão>-Setup.exe` | Instalador. É o único arquivo que precisa ir para outros PCs |
-| `win-unpacked/` | App já montado. Funciona copiando a pasta **inteira** e abrindo `HelperTTP.exe` |
-
-Para gerar só o instalador a partir do `win-unpacked` (sem recompilar):
-
-```bash
-npx electron-builder --win nsis --prepackaged release/0.0.0/win-unpacked
-```
-
-A versão vem do campo `version` do `package.json`.
-
----
-
-## Primeiro uso em um PC novo
-
-1. Instale com o `Setup.exe`. Se o Windows mostrar o aviso do SmartScreen, clique em **Mais informações → Executar assim mesmo** (o instalador não é assinado).
-2. Abra o HelperTTP e aceite o pedido de administrador.
-3. Na primeira vez que Mock, Watch ou Block rodar, o app oferece instalar o **certificado do mitmproxy**. Clique em **Instalar** e depois em **Sim** na confirmação do Windows. Sem ele, os apps mostram erro de certificado em sites HTTPS.
-
-> **Firefox** usa o próprio repositório de certificados. Para capturar HTTPS nele, importe `%USERPROFILE%\.mitmproxy\mitmproxy-ca-cert.cer` em *Configurações → Certificados*.
+| Rodar Mock/Watch/Block para ambientes **em desenvolvimento** | `mitmdump.exe` em `resources/mitm/bin` (`npm run mitm:fetch`) **ou** mitmproxy instalado no PATH |
 
 ---
 
@@ -167,52 +100,6 @@ Em **Configurações** (rodapé do menu lateral) dá para trocar o idioma (ingl�
 Temas disponíveis: `default` (azul), `default-dark`, `dark-neutral` (cinza), `dark-purple`, `dark-aqua`, `dark-green`, `dark-orange` e `dark-red`. As cores ficam em `src/themes.css`.
 
 As traduções ficam em `src/i18n/strings.js`, no formato `chave: ['English', 'Português']`. Nos componentes, use `const t = useT()` e `t('chave')`; fora de componentes, `import { t } from '../../i18n'`.
-
----
-
-## Estrutura
-
-```
-├─ electron/
-│  ├─ main.ts            processo principal: janela, IPC, mitmdump, cliente HTTP, certificado
-│  └─ preload.ts         window.api exposto ao React
-├─ src/
-│  ├─ App.jsx            menu lateral e troca de telas
-│  ├─ Controls/          componentes compartilhados (CopyField)
-│  ├─ Helpers/           swal, uid, status do proxy
-│  ├─ i18n/              idioma e tema (index.jsx) e traduções (strings.js)
-│  └─ UserControls/
-│     ├─ Request/        cliente REST (coleções, editor, resposta, import/export)
-│     ├─ Mock/           regras de mock
-│     ├─ Watch/          monitor de tráfego
-│     ├─ Block/          firewall por aplicativo
-│     └─ Settings/       idioma e tema
-├─ resources/mitm/
-│  ├─ Proxy.py           addon do Mock
-│  ├─ Watch.py           addon do Watch
-│  ├─ Block.py           addon do Block
-│  └─ bin/               mitmdump.exe (baixado pelo mitm:fetch, fora do git)
-├─ scripts/
-│  └─ fetch-mitmproxy.mjs
-├─ build/icon.ico        ícone do app e do instalador
-├─ public/               logo e ícone da janela
-└─ electron-builder.json5
-```
-
-**Dados do usuário**: `%APPDATA%\HelperTTP` (coleções, abas, idioma e tema no armazenamento do app; regras do Mock em `temp\mock-state.json`).
-
----
-
-## Solução de problemas
-
-| Problema | Solução |
-|---|---|
-| `mitmdump não encontrado` | Rode `npm run mitm:fetch` ou instale o mitmproxy e coloque-o no PATH |
-| `npm run build` falha com `winCodeSign`, `symbolic link` ou `privilege` | Ative o **Modo de Desenvolvedor** do Windows (*Configurações → Sistema → Para desenvolvedores*) ou rode o terminal como administrador |
-| Mock/Watch não capturam nada | Confirme que o app está como administrador e que o nome do aplicativo está certo (ex.: `chrome`, `curl.exe`) |
-| Mock/Watch não capturam `localhost` | Limitação do modo local do mitmproxy no Windows. Teste com um endereço externo; para APIs locais use a aba **Request** |
-| Erro de certificado em HTTPS | Instale o certificado (veja *Primeiro uso*). No Firefox, importe manualmente |
-| O primeiro start do proxy demora | O `mitmdump.exe` standalone descompacta na primeira execução. Para iniciar mais rápido, use `mitm:fetch -- --from` com uma instalação local do mitmproxy |
 
 ---
 
