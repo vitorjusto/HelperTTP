@@ -102,6 +102,24 @@ Temas disponíveis: `default` (azul), `default-dark`, `dark-neutral` (cinza), `d
 As traduções ficam em `src/i18n/strings.js`, no formato `chave: ['English', 'Português']`. Nos componentes, use `const t = useT()` e `t('chave')`; fora de componentes, `import { t } from '../../i18n'`.
 
 ---
+## Rodando em desenvolvimento
+
+```bash
+# 1. Clonar o repositório
+git clone https://github.com/vitorjusto/Mockxy.git
+cd Mockxy
+
+# 2. Instalar as dependências
+npm install
+
+# 3. Baixar o mitmproxy (uma vez só) para resources/mitm/bin
+npm run mitm:fetch
+
+# 4. Abrir o app com hot reload
+npm run dev
+```
+
+> O sistema abre normalmente sem administrador. Só as abas **Mock**, **Watch** e **Block** precisam dessa permissão para funcionar, porque elas usam o mitmproxy rodando localmente para capturar o tráfego dos aplicativos. Para usá-las, abra o terminal **como administrador** antes do `npm run dev`.
 
 ## Tecnologias
 
