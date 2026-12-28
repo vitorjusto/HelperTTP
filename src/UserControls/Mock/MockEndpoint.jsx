@@ -1,4 +1,4 @@
-import { COLORS, METHODS, regexProblem } from './mockModel'
+import { COLORS, hasScriptCall, METHODS, regexProblem } from './mockModel'
 import CopyField from '../../Controls/CopyField'
 import MockHeaders from './MockHeaders'
 import ColorPicker from './ColorPicker'
@@ -12,15 +12,20 @@ function statusClass(s) {
 }
 
 // Uma requisição (regra) da aba: título, o que casar e o que responder.
-export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChange, onRemove, dnd }) {
+export default function MockEndpoint({ endpoint: ep, tabName, scriptCalls, canRemove, onChange, onRemove, dnd }) {
   const t = useT()
+  const methods = [...new Set([...METHODS, ...scriptCalls, ep.method])]
   const color = COLORS.find((c) => c.id === ep.color)
   const rx = !!ep.regex
   const fieldCls = (v) => `field mono ${rx ? 'rx' : ''} ${rx && regexProblem(v) ? 'invalid' : ''}`
 
   // ao desligar o regex, o método volta a ser um dos valores da lista
   const toggleRegex = (on) =>
-    onChange(on ? { regex: true } : { regex: false, method: METHODS.includes(ep.method) ? ep.method : 'GET' })
+    onChange(
+      on
+        ? { regex: true }
+        : { regex: false, method: METHODS.includes(ep.method) || hasScriptCall(ep.method) ? ep.method : 'GET' },
+    )
 
   return (
     <section
@@ -85,7 +90,7 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
             onChange={(e) => onChange({ method: e.target.value })}
             aria-label={t('rule.methodAria')}
           >
-            {METHODS.map((m) => (
+            {methods.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>
@@ -118,13 +123,11 @@ export default function MockEndpoint({ endpoint: ep, tabName, canRemove, onChang
       <div className="result">
         <div className="result-head">
           <input
-            className={`status ${statusClass(ep.status)}`}
+            className={`status ${statusClass(ep.status)} ${ep.status.includes('{') ? 'call' : ''}`}
             value={ep.status}
             onChange={(e) => onChange({ status: e.target.value })}
             placeholder="200"
             aria-label={t('rule.status')}
-            inputMode="numeric"
-            maxLength={3}
             disabled={ep.offline}
           />
           <label

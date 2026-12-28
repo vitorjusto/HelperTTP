@@ -2,13 +2,17 @@ import os
 import re
 import json
 from mitmproxy import http, ctx
+from Scripts import has_call, resolve
 
 JSON_PATH = os.environ.get("MOCKXY_JSON")
 if not JSON_PATH:
     raise RuntimeError("Variável MOCKXY_JSON não definida.")
 
 _rules = []
+_scripts = {}
 _mtime = 0
+
+MATCH_FIELDS = ("Method", "Url", "Headers", "Body")
 
 
 # ---------------------------------------------------------------
@@ -58,7 +62,7 @@ def specificity(rule):
 # Carregamento (recarrega sozinho quando o arquivo muda)
 # ---------------------------------------------------------------
 def get_rules():
-    global _rules, _mtime
+    global _rules, _scripts, _mtime
     try:
         mtime = os.path.getmtime(JSON_PATH)
         if mtime == _mtime:
@@ -67,14 +71,22 @@ def get_rules():
         with open(JSON_PATH, encoding="utf-8-sig") as f:
             raw = json.load(f)
 
+        scripts = {}
+        for script in raw["scripts"]:
+            if script["name"] in scripts:
+                ctx.log.warn(f"HelperTTP: script '{script['name']}' repetido, vale o primeiro")
+                continue
+            scripts[script["name"]] = script["code"]
+
         seen = set()
         valid = []
-        for i, rule in enumerate(raw, start=1):
+        for i, rule in enumerate(raw["rules"], start=1):
             sig = signature(rule)
             if sig in seen:
                 ctx.log.warn(f"HelperTTP: regra #{i} conflita com uma anterior e foi descartada")
                 continue
-            if rule.get("Regex"):
+            rule["_dynamic"] = any(has_call(rule.get(k)) for k in MATCH_FIELDS)
+            if rule.get("Regex") and not rule["_dynamic"]:
                 try:
                     compile_rule(rule)
                 except re.error as e:
@@ -86,7 +98,7 @@ def get_rules():
         # mais específicas primeiro; sort é estável, então empate = ordem do arquivo
         valid.sort(key=specificity, reverse=True)
 
-        _rules, _mtime = valid, mtime
+        _rules, _scripts, _mtime = valid, scripts, mtime
         ctx.log.info(f"HelperTTP: {len(valid)} regras carregadas")
     except Exception as e:
         ctx.log.error(f"HelperTTP: erro lendo JSON: {e}")
@@ -156,6 +168,15 @@ def regex_matches(rule, flow: http.HTTPFlow) -> bool:
 
 
 def rule_matches(rule, flow: http.HTTPFlow) -> bool:
+    if rule.get("_dynamic"):
+        rule = {**rule, **{k: resolve(rule.get(k), _scripts) for k in MATCH_FIELDS}}
+        if rule.get("Regex"):
+            try:
+                compile_rule(rule)
+            except re.error as e:
+                ctx.log.warn(f"HelperTTP: regex inválida após executar o script: {e}")
+                return False
+
     if rule.get("Regex"):
         return regex_matches(rule, flow)
     return (
@@ -183,7 +204,12 @@ def request(flow: http.HTTPFlow):
 
         # aceita "ResponseBody" e também "ResponseBoby" (grafia antiga)
         body = rule.get("ResponseBody", rule.get("ResponseBoby", ""))
-        status = int(rule.get("ResponseStatus", 200))
+        body = resolve(body, _scripts)
+        try:
+            status = int(resolve(rule.get("ResponseStatus", 200), _scripts))
+        except ValueError:
+            ctx.log.warn("HelperTTP: status inválido, usando 200")
+            status = 200
 
         if isinstance(body, (dict, list)):
             content, ctype = json.dumps(body), "application/json"
@@ -194,7 +220,13 @@ def request(flow: http.HTTPFlow):
                 json.loads(content)
                 ctype = "application/json; charset=utf-8"
             except ValueError:
-                ctype = "text/plain; charset=utf-8"
+                inicio = content.lstrip().lower()
+                if inicio.startswith("<?xml"):
+                    ctype = "text/xml; charset=utf-8"
+                elif inicio.startswith("<"):
+                    ctype = "text/html; charset=utf-8"
+                else:
+                    ctype = "text/plain; charset=utf-8"
 
         flow.response = http.Response.make(status, content, {"Content-Type": ctype})
         ctx.log.info(f"HelperTTP: {flow.request.method} {flow.request.pretty_url} -> {status}")

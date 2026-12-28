@@ -63,6 +63,22 @@ export const newEndpoint = () => ({
   offline: false, // "sem internet": derruba a conexão em vez de responder
 })
 
+export const newScript = () => ({ id: uid(), title: '', name: '', code: '' })
+
+export const scriptKey = (name) => name.replace(/\s+/g, '')
+
+export const hasScriptCall = (value) => /\{\{[^{}()]+\(\s*\)\s*\}\}/.test(value)
+
+export const scriptCalls = (tabs) => [
+  ...new Set(
+    tabs
+      .flatMap((tab) => tab.scripts)
+      .map((s) => scriptKey(s.name))
+      .filter(Boolean)
+      .map((key) => `{{${key}()}}`),
+  ),
+]
+
 // O aplicativo-alvo não é por aba: um campo só vale para o Mock inteiro (as regras de
 // todas as abas ativas valem para todos os apps capturados, então um campo por aba enganava).
 export const newTab = (n) => ({
@@ -70,6 +86,7 @@ export const newTab = (n) => ({
   name: `Tab${n}`,
   active: true,
   endpoints: [newEndpoint()],
+  scripts: [],
 })
 
 // ---------------------------------------------------------------
@@ -128,23 +145,29 @@ export function buildRules(tabs, appsText) {
         Url: url,
         Headers: buildHeaders(ep.headers),
         Body: ep.body.trim() ? ep.body : null,
-        ResponseStatus: parseInt(ep.status, 10) || 200,
+        ResponseStatus: hasScriptCall(ep.status) ? ep.status : parseInt(ep.status, 10) || 200,
         ResponseBody: ep.response,
         Offline: !!ep.offline,
       })
     }
   }
 
-  return { rules, apps: [...new Set(parseApps(appsText))] }
+  const scripts = tabs
+    .flatMap((tab) => tab.scripts)
+    .map((s) => ({ name: scriptKey(s.name), code: s.code }))
+    .filter((s) => s.name)
+
+  return { rules, scripts, apps: [...new Set(parseApps(appsText))] }
 }
 
 // ---------------------------------------------------------------
 // Exportar / importar
 // ---------------------------------------------------------------
 export const serializeTabs = (tabs) =>
-  tabs.map(({ name, active, endpoints }) => ({
+  tabs.map(({ name, active, endpoints, scripts }) => ({
     name,
     active,
+    scripts: scripts.map(({ title, name, code }) => ({ title, name, code })),
     endpoints: endpoints.map(({ title, color, regex, method, url, headers, body, status, response, offline }) => ({
       title,
       color,
@@ -177,6 +200,12 @@ export function normalizeImport(parsed) {
       id: uid(),
       name: str(t?.name) || `Tab${i + 1}`,
       active: t?.active !== false,
+      scripts: (Array.isArray(t?.scripts) ? t.scripts : []).map((s) => ({
+        ...newScript(),
+        title: str(s?.title),
+        name: str(s?.name),
+        code: str(s?.code),
+      })),
       endpoints: eps.map((e) => {
         const regex = e?.regex === true
         const method = str(e?.method)
@@ -186,7 +215,8 @@ export function normalizeImport(parsed) {
           color: colorId(e?.color),
           regex,
           // em regex o método é um padrão livre; fora dela, só os métodos da lista
-          method: regex ? method : METHODS.includes(method.toUpperCase()) ? method.toUpperCase() : 'GET',
+          method:
+            regex || hasScriptCall(method) ? method : METHODS.includes(method.toUpperCase()) ? method.toUpperCase() : 'GET',
           url: str(e?.url),
           headers: headerRowsFrom(e?.headers),
           body: str(e?.body),

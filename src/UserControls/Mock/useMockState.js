@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { newEndpoint, newTab, normalizeImport, serializeTabs } from './mockModel'
+import { newEndpoint, newScript, newTab,normalizeImport, serializeTabs } from './mockModel'
 
 const SAVE_FILE = 'mock-state.json' // fica em %APPDATA%\HelperTTP\temp
 
@@ -81,6 +81,16 @@ export function useMockState() {
       ),
     )
 
+  const patchScripts = (change) =>
+    setTabs((all) => all.map((t) => (t.id === tabId ? { ...t, scripts: change(t.scripts) } : t)))
+
+  const addScript = () => patchScripts((list) => [...list, newScript()])
+
+  const patchScript = (scriptId, patch) =>
+    patchScripts((list) => list.map((s) => (s.id === scriptId ? { ...s, ...patch } : s)))
+
+  const removeScript = (scriptId) => patchScripts((list) => list.filter((s) => s.id !== scriptId))
+
   // arrasta a regra `fromId` para a posição da regra `toId`
   const moveEndpoint = (fromId, toId) =>
     setTabs((all) =>
@@ -131,6 +141,9 @@ export function useMockState() {
     addEndpoint,
     removeEndpoint,
     moveEndpoint,
+    addScript,
+    patchScript,
+    removeScript,
     addTab,
     closeTab,
     replaceTabs,

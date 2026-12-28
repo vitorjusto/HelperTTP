@@ -3,9 +3,10 @@ import MockTab from './MockTab'
 import MockHeaderRules from './MockHeaderRules'
 import MockEndpoint from './MockEndpoint'
 import MockFooter from './MockFooter'
+import MockScript from './MockScript'
 import { useMockState } from './useMockState'
 import { useDragReorder } from './useDragReorder'
-import { buildRules, mergeApps, METHODS } from './mockModel'
+import { buildRules, mergeApps, METHODS, scriptCalls } from './mockModel'
 import { exportTabs, importTabs } from './mockIO'
 import { dialog, toast } from '../../Helpers/swal'
 import { useT } from '../../i18n'
@@ -33,9 +34,13 @@ export default function MockBase({ proxy }) {
     return null
   }
 
+  const saveRules = ({ rules, scripts }) =>
+    window.api.saveTempFile('rules.json', JSON.stringify({ rules, scripts }, null, 2))
+
   // salva as regras na pasta temp e sobe o proxy
-  const launch = async (rules, apps) => {
-    const jsonPath = await window.api.saveTempFile('rules.json', JSON.stringify(rules, null, 2))
+  const launch = async (built) => {
+    const { apps } = built
+    const jsonPath = await saveRules(built)
     const res = await window.api.startProxy({ owner: 'mock', jsonPath, processes: apps })
     if (!res.ok) {
       dialog.fire({ icon: 'error', title: t('proxy.startFailed'), text: res.error })
@@ -50,7 +55,7 @@ export default function MockBase({ proxy }) {
     if (!built) return
     setBusy(true)
     try {
-      await launch(built.rules, built.apps)
+      await launch(built)
     } finally {
       setBusy(false)
     }
@@ -65,11 +70,11 @@ export default function MockBase({ proxy }) {
     try {
       const norm = (list) => JSON.stringify([...(list ?? [])].sort())
       if (startedApps.current && norm(startedApps.current) === norm(built.apps)) {
-        await window.api.saveTempFile('rules.json', JSON.stringify(built.rules, null, 2))
+        await saveRules(built)
         toast.fire({ icon: 'success', title: t('mock.reloaded') })
       } else {
         await window.api.stopProxy()
-        if (await launch(built.rules, built.apps)) {
+        if (await launch(built)) {
           toast.fire({ icon: 'success', title: t('mock.restarted') })
         }
       }
@@ -100,6 +105,7 @@ export default function MockBase({ proxy }) {
   }
 
   const tab = m.selectedTab
+  const calls = scriptCalls(m.tabs)
 
   return (
     <>
@@ -126,6 +132,7 @@ export default function MockBase({ proxy }) {
             key={ep.id}
             endpoint={ep}
             tabName={tab.name}
+            scriptCalls={calls}
             dnd={dndFor(ep.id)}
             canRemove={tab.endpoints.length > 1}
             onChange={(patch) => m.patchEndpoint(ep.id, patch)}
@@ -133,9 +140,23 @@ export default function MockBase({ proxy }) {
           />
         ))}
 
-        <button className="add-endpoint" onClick={m.addEndpoint} aria-label={t('mock.addRule')}>
-          +
-        </button>
+        {tab.scripts.map((s) => (
+          <MockScript
+            key={s.id}
+            script={s}
+            onChange={(patch) => m.patchScript(s.id, patch)}
+            onRemove={() => m.removeScript(s.id)}
+          />
+        ))}
+
+        <div className="add-panel">
+          <button className="add-endpoint" onClick={m.addEndpoint}>
+            + {t('mock.addRule')}
+          </button>
+          <button className="add-endpoint" onClick={m.addScript}>
+            + {t('mock.addScript')}
+          </button>
+        </div>
       </div>
 
       <MockFooter

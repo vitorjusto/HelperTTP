@@ -213,9 +213,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
   padding: 12px;
 }
 
+.status.call { width: 220px; }
+
+.add-panel { align-self: stretch; min-height: 160px; display: flex; gap: 12px; }
+
 .add-endpoint {
-  align-self: stretch;
-  min-height: 160px;
+  flex: 1;
   background: var(--panel);
   border: 1px dashed var(--line);
   border-radius: 12px;

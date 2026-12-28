@@ -51,9 +51,12 @@ export async function importTabs() {
     return null
   }
 
+  const question = t('mockio.importQuestion', { n: tabs.length })
+  const hasScripts = tabs.some((tab) => tab.scripts.length > 0)
+
   const choice = await dialog.fire({
     title: t('mockio.importTitle'),
-    text: t('mockio.importQuestion', { n: tabs.length }),
+    text: hasScripts ? `${question} ${t('mockio.importScripts')}` : question,
     showDenyButton: true,
     showCancelButton: true,
     confirmButtonText: t('mockio.overwrite'),
