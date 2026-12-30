@@ -235,6 +235,14 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .grip:hover { color: var(--text); }
 .grip:active { cursor: grabbing; }
 .field.title { flex: 1; min-width: 0; font-weight: 600; padding: 7px 10px; }
+.endpoint-title {
+  flex: 1; min-width: 0;
+  padding: 7px 10px;
+  font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: default; user-select: none;
+}
+.endpoint-head .field.rename { height: 34px; padding: 7px 10px; font-size: inherit; font-weight: 600; }
 .endpoint-head .ghost { height: 34px; }
 
 .endpoint.tinted {

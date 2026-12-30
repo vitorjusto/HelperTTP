@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { COLORS, hasScriptCall, METHODS, regexProblem } from './mockModel'
 import CopyField from '../../Controls/CopyField'
+import RenameInput from '../../Controls/RenameInput'
 import MockHeaders from './MockHeaders'
 import ColorPicker from './ColorPicker'
 import InfoTip from './InfoTip'
@@ -14,6 +16,8 @@ function statusClass(s) {
 // Uma requisição (regra) da aba: título, o que casar e o que responder.
 export default function MockEndpoint({ endpoint: ep, tabName, scriptCalls, canRemove, onChange, onRemove, dnd }) {
   const t = useT()
+  const [editingTitle, setEditingTitle] = useState(false)
+  const title = ep.title || tabName || t('rule.titlePh')
   const methods = [...new Set([...METHODS, ...scriptCalls, ep.method])]
   const color = COLORS.find((c) => c.id === ep.color)
   const rx = !!ep.regex
@@ -47,14 +51,30 @@ export default function MockEndpoint({ endpoint: ep, tabName, scriptCalls, canRe
             {[4, 8, 12].flatMap((y) => [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" />))}
           </svg>
         </span>
-        <input
-          className="field title"
-          value={ep.title ?? tabName}
-          onChange={(e) => onChange({ title: e.target.value })}
-          placeholder={tabName || t('rule.titlePh')}
-          aria-label={t('rule.titlePh')}
-          spellCheck="false"
-        />
+        {editingTitle ? (
+          <RenameInput
+            value={title}
+            onDone={(name) => {
+              setEditingTitle(false)
+              if (name !== title) onChange({ title: name })
+            }}
+          />
+        ) : (
+          <span
+            className="endpoint-title"
+            role="button"
+            tabIndex={0}
+            title={t('rule.titleHint')}
+            onDoubleClick={() => setEditingTitle(true)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              setEditingTitle(true)
+            }}
+          >
+            {title}
+          </span>
+        )}
         <ColorPicker value={ep.color} onChange={(c) => onChange({ color: c })} />
         {canRemove && (
           <button className="ghost" onClick={onRemove} aria-label={t('rule.remove')}>
