@@ -59,6 +59,7 @@ export const newEndpoint = () => ({
   headers: [newHeaderRow()],
   body: '',
   status: '200',
+  responseHeaders: [newHeaderRow()],
   response: '',
   offline: false, // "sem internet": derruba a conexão em vez de responder
 })
@@ -146,6 +147,7 @@ export function buildRules(tabs, appsText) {
         Headers: buildHeaders(ep.headers),
         Body: ep.body.trim() ? ep.body : null,
         ResponseStatus: hasScriptCall(ep.status) ? ep.status : parseInt(ep.status, 10) || 200,
+        ResponseHeaders: buildHeaders(ep.responseHeaders),
         ResponseBody: ep.response,
         Offline: !!ep.offline,
       })
@@ -163,22 +165,24 @@ export function buildRules(tabs, appsText) {
 // ---------------------------------------------------------------
 // Exportar / importar
 // ---------------------------------------------------------------
+const serializeHeaders = (rows) =>
+  rows.filter((h) => h.key || h.value).map(({ key, value, enabled }) => ({ key, value, enabled }))
+
 export const serializeTabs = (tabs) =>
   tabs.map(({ name, active, endpoints, scripts }) => ({
     name,
     active,
     scripts: scripts.map(({ title, name, code }) => ({ title, name, code })),
-    endpoints: endpoints.map(({ title, color, regex, method, url, headers, body, status, response, offline }) => ({
+    endpoints: endpoints.map(({ title, color, regex, method, url, headers, body, status, responseHeaders, response, offline }) => ({
       title,
       color,
       regex: !!regex,
       method,
       url,
-      headers: headers
-        .filter((h) => h.key || h.value)
-        .map(({ key, value, enabled }) => ({ key, value, enabled })),
+      headers: serializeHeaders(headers),
       body,
       status,
+      responseHeaders: serializeHeaders(responseHeaders),
       response,
       offline: !!offline,
     })),
@@ -221,6 +225,7 @@ export function normalizeImport(parsed) {
           headers: headerRowsFrom(e?.headers),
           body: str(e?.body),
           status: e?.status != null ? String(e.status) : '200',
+          responseHeaders: headerRowsFrom(e?.responseHeaders),
           response: str(e?.response),
           offline: e?.offline === true,
         }

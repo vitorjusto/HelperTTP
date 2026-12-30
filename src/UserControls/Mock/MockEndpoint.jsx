@@ -143,6 +143,11 @@ export default function MockEndpoint({ endpoint: ep, tabName, scriptCalls, canRe
             <i aria-hidden="true" />
           </label>
         </div>
+        <MockHeaders
+          title={t('rule.responseHeaders')}
+          rows={ep.responseHeaders}
+          onChange={(responseHeaders) => onChange({ responseHeaders })}
+        />
         <CopyField text={ep.response}>
         <textarea
           className="field response mono"

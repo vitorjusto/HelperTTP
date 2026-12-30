@@ -3,7 +3,7 @@ import { useT } from '../../i18n'
 
 // Editor de headers no estilo do Postman: uma linha por header (ativo + chave + valor).
 // Digitar na última linha (vazia) cria automaticamente a próxima.
-export default function MockHeaders({ rows, onChange, regex }) {
+export default function MockHeaders({ rows, onChange, regex, title = 'Headers' }) {
   const t = useT()
   const update = (id, patch) =>
     onChange(withTrailingBlank(rows.map((r) => (r.id === id ? { ...r, ...patch } : r))))
@@ -17,8 +17,8 @@ export default function MockHeaders({ rows, onChange, regex }) {
   const cls = (v) => `field mono ${regex ? 'rx' : ''} ${regex && regexProblem(v) ? 'invalid' : ''}`
 
   return (
-    <div className="headers" role="group" aria-label="Headers">
-      <div className="headers-title">Headers</div>
+    <div className="headers" role="group" aria-label={title}>
+      <div className="headers-title">{title}</div>
       {rows.map((r) => {
         const isNew = r.id === lastId
         return (

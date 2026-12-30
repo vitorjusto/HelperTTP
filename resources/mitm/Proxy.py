@@ -229,5 +229,7 @@ def request(flow: http.HTTPFlow):
                     ctype = "text/plain; charset=utf-8"
 
         flow.response = http.Response.make(status, content, {"Content-Type": ctype})
+        for h in rule.get("ResponseHeaders") or []:
+            flow.response.headers[h["key"]] = str(resolve(h["value"], _scripts))
         ctx.log.info(f"HelperTTP: {flow.request.method} {flow.request.pretty_url} -> {status}")
         return  # a requisição nem chega ao servidor real

@@ -203,6 +203,7 @@ export default {
   "rule.regexHelp": ["With this switch on, this rule's Method, URL, Headers and Body become regular expressions (Python syntax). The response does not change. Method and header name must match entirely, case-insensitive (e.g. GET|POST). URL (including the query string), header value and body match if the pattern appears anywhere; use ^ and $ to require the whole text. E.g.: ^https://api\\.site\\.com/users/\\d+$ . Tip: (?i) at the start ignores case. If several rules match, the most specific one wins (the one that also checks headers or body); on a tie, the one higher up.", "Com este botão ligado, Método, URL, Headers e Body desta regra passam a ser expressões regulares (sintaxe do Python). A resposta não muda. Método e nome do header precisam casar por inteiro, sem diferenciar maiúsculas (ex.: GET|POST). URL (inclui a query string), valor do header e body casam se o padrão aparecer em qualquer ponto; use ^ e $ para exigir o texto inteiro. Ex.: ^https://api\\.site\\.com/users/\\d+$ . Dica: (?i) no começo ignora maiúsculas. Se mais de uma regra casar, vale a mais específica (a que também confere headers ou body); no empate, a que estiver mais acima."],
   "rule.remove": ["Remove request", "Remover requisição"],
   "rule.response": ["Response", "Resposta"],
+  "rule.responseHeaders": ["Response headers", "Headers da resposta"],
   "rule.status": ["Response status", "Status da resposta"],
   "rule.titlePh": ["Rule title", "Título da regra"],
   "rule.urlRegex": ["URL (regex)", "URL (regex)"],
