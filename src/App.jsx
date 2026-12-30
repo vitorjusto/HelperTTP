@@ -24,7 +24,7 @@ const GearIcon = () => (
 
 export default function App() {
   const t = useT()
-  const [view, setView] = useState('request') // 'request' | 'mock' | 'watch' | 'block' | 'settings'
+  const [view, setView] = useState('mock') // 'request' | 'mock' | 'watch' | 'block' | 'settings'
   const proxy = useProxyStatus()
 
   // proxy que caiu sozinho (ex.: sem permissão de administrador): mostra o final do log
@@ -96,18 +96,15 @@ export default function App() {
           <img src="./app-icon.png" alt="" width="28" height="28" />
           <span>HelperTTP</span>
         </div>
-        {nav('request', 'Request')}
         {nav('mock', 'Mock')}
         {nav('watch', 'Watch')}
         {nav('block', 'Block')}
+        {nav('request', 'Request')}
         <span className="sidebar-spacer" />
         {nav('settings', t('nav.settings'), <GearIcon />)}
       </aside>
 
       <main className="main">
-        <div className="view" hidden={view !== 'request'}>
-          <RequestBase />
-        </div>
         <div className="view" hidden={view !== 'mock'}>
           <MockBase proxy={proxy} />
         </div>
@@ -116,6 +113,9 @@ export default function App() {
         </div>
         <div className="view" hidden={view !== 'block'}>
           <BlockBase proxy={proxy} />
+        </div>
+        <div className="view" hidden={view !== 'request'}>
+          <RequestBase />
         </div>
         <div className="view" hidden={view !== 'settings'}>
           <SettingsBase />
