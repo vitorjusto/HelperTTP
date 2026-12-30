@@ -6,7 +6,7 @@ import MockFooter from './MockFooter'
 import MockScript from './MockScript'
 import { useMockState } from './useMockState'
 import { useDragReorder } from './useDragReorder'
-import { buildRules, mergeApps, METHODS, scriptCalls } from './mockModel'
+import { buildRules, mergeApps, METHODS, mockFile, scriptCalls } from './mockModel'
 import { exportTabs, importTabs } from './mockIO'
 import { dialog, toast } from '../../Helpers/swal'
 import { useT } from '../../i18n'
@@ -34,13 +34,12 @@ export default function MockBase({ proxy }) {
     return null
   }
 
-  const saveRules = ({ rules, scripts }) =>
-    window.api.saveTempFile('rules.json', JSON.stringify({ rules, scripts }, null, 2))
+  const saveRules = () => window.api.saveTempFile('rules.json', mockFile(m.tabs, m.apps))
 
   // salva as regras na pasta temp e sobe o proxy
   const launch = async (built) => {
     const { apps } = built
-    const jsonPath = await saveRules(built)
+    const jsonPath = await saveRules()
     const res = await window.api.startProxy({ owner: 'mock', jsonPath, processes: apps })
     if (!res.ok) {
       dialog.fire({ icon: 'error', title: t('proxy.startFailed'), text: res.error })
@@ -70,7 +69,7 @@ export default function MockBase({ proxy }) {
     try {
       const norm = (list) => JSON.stringify([...(list ?? [])].sort())
       if (startedApps.current && norm(startedApps.current) === norm(built.apps)) {
-        await saveRules(built)
+        await saveRules()
         toast.fire({ icon: 'success', title: t('mock.reloaded') })
       } else {
         await window.api.stopProxy()

@@ -284,6 +284,7 @@ ipcMain.handle(
     ];
     if (owner !== "mock") args.push("--set", "flow_detail=0");
     if (owner !== "block") args.push("--set", "connection_strategy=lazy");
+    if (owner !== "block") args.push("--set", "tls_version_client_min=TLS1");
     const env = { ...process.env };
     if (jsonPath) env.MOCKXY_JSON = jsonPath;
     const proc = spawn(mitmdumpPath(), args, {
@@ -392,13 +393,13 @@ ipcMain.handle("cert-status", async () => {
   if (!existsSync(CA_FILE)) return { supported: true, exists: false, installed: false };
   const thumb = await caThumbprint();
   if (!thumb) return { supported: true, exists: true, installed: false };
-  const r = await run("certutil", ["-user", "-verifystore", "Root", thumb]);
+  const r = await run("certutil", ["-verifystore", "Root", thumb]);
   return { supported: true, exists: true, installed: r.code === 0 };
 });
 ipcMain.handle("install-cert", async () => {
   if (process.platform !== "win32") return { ok: false, error: tm("cert.windowsOnly") };
   if (!existsSync(CA_FILE)) return { ok: false, error: tm("cert.notYet") };
-  const r = await run("certutil", ["-user", "-addstore", "Root", CA_FILE]);
+  const r = await run("certutil", ["-addstore", "Root", CA_FILE]);
   return r.code === 0 ? { ok: true } : { ok: false, error: r.out.trim() || tm("cert.exitCode", { code: r.code }) };
 });
 app.on("before-quit", () => {

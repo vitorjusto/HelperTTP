@@ -1,7 +1,7 @@
 // Exportar / importar abas: diálogos (swal2) + seletor de arquivo do sistema.
 import { dialog, toast } from '../../Helpers/swal'
 import { t } from '../../i18n'
-import { importedApps, normalizeImport, serializeTabs } from './mockModel'
+import { importedApps, mockFile, normalizeImport } from './mockModel'
 
 const fail = (title, text) => dialog.fire({ icon: 'error', title, text })
 
@@ -21,11 +21,9 @@ export async function exportTabs(tabs, selectedTab, apps) {
   if (choice.isDismissed) return
 
   const current = choice.isConfirmed
-  // versão 2: o aplicativo-alvo é um campo só, fora das abas
-  const payload = { app: 'HelperTTP', version: 2, apps: apps ?? '', tabs: serializeTabs(current ? [selectedTab] : tabs) }
   const fileName = current ? `${slug(selectedTab.name)}.json` : 'helperttp-mock.json'
 
-  const res = await window.api.exportFile(fileName, JSON.stringify(payload, null, 2))
+  const res = await window.api.exportFile(fileName, mockFile(current ? [selectedTab] : tabs, apps))
   if (res.canceled) return
   if (!res.ok) return fail(t('io.exportFailed'), res.error)
 

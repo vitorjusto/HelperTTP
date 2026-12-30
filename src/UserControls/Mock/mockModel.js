@@ -188,6 +188,14 @@ export const serializeTabs = (tabs) =>
     })),
   }))
 
+// Conteúdo único do arquivo exportado e do rules.json da pasta temp:
+// o proxy lê "rules" e "scripts"; a importação lê "tabs" e "apps".
+export function mockFile(tabs, apps) {
+  const { rules, scripts } = buildRules(tabs, apps)
+  const file = { app: 'HelperTTP', version: 3, apps: apps ?? '', rules, scripts, tabs: serializeTabs(tabs) }
+  return JSON.stringify(file, null, 2)
+}
+
 const str = (v) => (v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v, null, 2))
 
 // Valida o arquivo importado e devolve abas novas (com ids novos).

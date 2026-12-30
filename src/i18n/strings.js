@@ -46,7 +46,7 @@ export default {
   "body.none": ["This request has no body.", "Esta requisição não tem corpo."],
   "body.pretty": ["Pretty", "Pretty"],
   "body.prettyTitle": ["Format with indentation", "Formatar com indentação"],
-  "cert.askHtml": ["To intercept <b>HTTPS</b> sites, Windows needs to trust the certificate mitmproxy generated on this PC. Without it, apps show certificate errors.<br><br>When you confirm, Windows will ask for a security confirmation: click <b>Yes</b>.", "Para interceptar sites <b>HTTPS</b>, o Windows precisa confiar no certificado gerado pelo mitmproxy neste PC. Sem ele, os apps mostram erro de certificado.<br><br>Ao confirmar, o Windows vai pedir uma confirmação de segurança: clique em <b>Sim</b>."],
+  "cert.askHtml": ["To intercept <b>HTTPS</b> sites, Windows needs to trust the certificate mitmproxy generated on this PC. Without it, apps show certificate errors.<br><br>It applies to all users and services on this PC and requires administrator. Use it only on development or test machines.", "Para interceptar sites <b>HTTPS</b>, o Windows precisa confiar no certificado gerado pelo mitmproxy neste PC. Sem ele, os apps mostram erro de certificado.<br><br>Vale para todos os usuários e serviços deste PC e exige administrador. Use só em máquinas de desenvolvimento ou teste."],
   "cert.askTitle": ["Install the HelperTTP certificate?", "Instalar o certificado do HelperTTP?"],
   "cert.dontAsk": ["Don't ask again", "Não perguntar de novo"],
   "cert.failed": ["Couldn't install", "Não foi possível instalar"],

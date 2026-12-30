@@ -425,6 +425,8 @@ ipcMain.handle(
     //    com o padrão ("eager") a conexão caía antes e nada era registrado.
     //  - Mock: responde mesmo que o servidor real esteja fora do ar (nem tenta conectar).
     if (owner !== 'block') args.push('--set', 'connection_strategy=lazy')
+    // integrações antigas só falam TLS 1.0 com o proxy (o padrão do mitmproxy é 1.2)
+    if (owner !== 'block') args.push('--set', 'tls_version_client_min=TLS1')
 
     const env = { ...process.env }
     if (jsonPath) env.MOCKXY_JSON = jsonPath // o python lê o JSON por aqui
@@ -529,7 +531,8 @@ function stopMitm(): Promise<void> {
 //
 // O mitmdump gera a CA em ~/.mitmproxy na primeira execução. Para o HTTPS ser
 // interceptado sem erro, ela precisa estar em "Autoridades de Certificação Raiz
-// Confiáveis" do Windows (repositório do usuário).
+// Confiáveis" do Windows, no repositório da máquina: serviços (LocalSystem) não
+// enxergam o do usuário. Instalar exige administrador.
 // ---------------------------------------------------------------
 const CA_FILE = path.join(os.homedir(), '.mitmproxy', 'mitmproxy-ca-cert.cer')
 
@@ -556,14 +559,14 @@ ipcMain.handle('cert-status', async () => {
   if (!existsSync(CA_FILE)) return { supported: true, exists: false, installed: false }
   const thumb = await caThumbprint()
   if (!thumb) return { supported: true, exists: true, installed: false }
-  const r = await run('certutil', ['-user', '-verifystore', 'Root', thumb])
+  const r = await run('certutil', ['-verifystore', 'Root', thumb])
   return { supported: true, exists: true, installed: r.code === 0 }
 })
 
 ipcMain.handle('install-cert', async () => {
   if (process.platform !== 'win32') return { ok: false, error: tm('cert.windowsOnly') }
   if (!existsSync(CA_FILE)) return { ok: false, error: tm('cert.notYet') }
-  const r = await run('certutil', ['-user', '-addstore', 'Root', CA_FILE])
+  const r = await run('certutil', ['-addstore', 'Root', CA_FILE])
   return r.code === 0 ? { ok: true } : { ok: false, error: r.out.trim() || tm('cert.exitCode', { code: r.code }) }
 })
 
